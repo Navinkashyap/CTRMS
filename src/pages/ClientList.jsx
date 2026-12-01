@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 
 import { deleteClient, getClients } from '../lib/clientApi';
+import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
+import { useRowSelection } from '../lib/useRowSelection';
 
 const allColumns = [
   { id: 'domain', label: 'Domain' },
@@ -66,7 +68,7 @@ export default function ClientList() {
   });
   const [tempVisibleColumns, setTempVisibleColumns] = useState(visibleColumns);
 
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
 
   // Manual column widths (px), keyed by column id — lets users drag a column
   // border to resize it. Persisted so the layout survives a refresh.
@@ -273,6 +275,7 @@ export default function ClientList() {
     );
   };
 
+  const sel = useRowSelection(sortedAndFilteredClients);
   return (
     <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
       <div className="max-w-[1400px] mx-auto space-y-4">
@@ -335,11 +338,14 @@ export default function ClientList() {
           </div>
         )}
 
+        <EmailBar sel={sel} rows={sortedAndFilteredClients} getEmail={(r) => r.email} />
+
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative">
           <div className="overflow-auto max-h-[calc(100vh-260px)] custom-scrollbarThin">
-            <table className="w-full text-left text-sm border-collapse min-w-[1000px] table-fixed">
+            <table className="w-full text-left text-sm border-collapse min-w-[1400px] table-fixed">
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
+                  <SelectAllTh sel={sel} />
                   {renderSortableHeader('membershipCode', 'Client Code')}
                   {visibleColumns.includes('domain') && renderSortableHeader('domain', 'Domain')}
                   {visibleColumns.includes('status') && renderSortableHeader('status', 'Status')}
@@ -360,7 +366,7 @@ export default function ClientList() {
               <tbody className="divide-y divide-slate-100/80">
                 {loading && (
                   <tr>
-                    <td colSpan={visibleColumns.length + 2} className="px-8 py-16 text-center">
+                    <td colSpan={visibleColumns.length + 3} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <LoaderCircle className="w-10 h-10 animate-spin text-indigo-500" />
                         <p className="font-medium text-slate-500">Loading clients...</p>
@@ -371,7 +377,7 @@ export default function ClientList() {
 
                 {!loading && sortedAndFilteredClients.length === 0 && (
                   <tr>
-                    <td colSpan={visibleColumns.length + 2} className="px-8 py-16 text-center">
+                    <td colSpan={visibleColumns.length + 3} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <Search className="w-12 h-12 text-slate-200" />
                         <p className="font-medium text-slate-500">No clients found matching your search.</p>
@@ -382,6 +388,7 @@ export default function ClientList() {
 
                 {!loading && sortedAndFilteredClients.map((client, idx) => (
                   <tr key={client._id} className="group hover:bg-slate-50/50 transition-colors">
+                    <SelectTd sel={sel} id={client._id} />
                     <td className="px-4 py-3">
                       <span className="text-slate-400 font-medium text-sm">
                         {client.membershipCode?.replace('MEM-', '') || '-'}
@@ -463,7 +470,7 @@ export default function ClientList() {
                         )}
                       </td>
                     )}
-                    {visibleColumns.includes('email') && <td className="px-4 py-3 text-slate-600">{client.email || '-'}</td>}
+                    {visibleColumns.includes('email') && <td className="px-4 py-3 text-slate-600 truncate" title={client.email || ''}>{client.email || '-'}</td>}
                     {visibleColumns.includes('phone') && <td className="px-4 py-3 text-slate-600">{client.phone || '-'}</td>}
                     {visibleColumns.includes('address') && <td className="px-4 py-3 text-slate-600 max-w-[200px] truncate" title={client.address}>{client.address || '-'}</td>}
                     {visibleColumns.includes('city') && <td className="px-4 py-3 text-slate-600">{client.city || '-'}</td>}

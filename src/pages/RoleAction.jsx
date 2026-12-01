@@ -33,7 +33,7 @@ export default function RoleAction() {
     const [notification, setNotification] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSaving, setIsSaving] = useState(false);
-    const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+    const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
 
     const showNotification = (msg) => {
         setNotification(msg);

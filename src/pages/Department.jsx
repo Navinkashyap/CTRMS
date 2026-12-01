@@ -28,7 +28,7 @@ export default function Department() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

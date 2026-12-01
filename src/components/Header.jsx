@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { X, User, Phone, Mail, Calendar, MapPin, CheckCircle2, ChevronDown } from 'lucide-react';
+import ExportCsvButton from "./ExportCsvButton";
 
 const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
   const navigate = useNavigate();
@@ -91,6 +92,8 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
         </button>
 
         <div className="flex-1" />
+
+        <ExportCsvButton />
 
         {/* User profile */}
         <div

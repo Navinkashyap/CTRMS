@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { getUsers, createUser, updateUser } from '../lib/userApi';
 import { getRoles } from '../lib/roleApi';
+import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
+import { useRowSelection } from '../lib/useRowSelection';
 
 const allColumns = [
   { id: 'id', label: 'User id' },
@@ -72,7 +74,7 @@ export default function UsersList() {
     status: 'All'
   });
 
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
 
   const showNotification = (msg) => {
     setNotification(msg);
@@ -199,6 +201,7 @@ export default function UsersList() {
     setIsSettingsModalOpen(false);
   };
 
+  const sel = useRowSelection(filteredUsers);
   return (
     <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
       <div className="max-w-[1400px] mx-auto space-y-4">
@@ -240,11 +243,14 @@ export default function UsersList() {
         </div>
 
         {/* Users Table Card */}
+        <EmailBar sel={sel} rows={filteredUsers} getEmail={(r) => r.email} />
+
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative text-left">
           <div className="overflow-auto max-h-[calc(100vh-260px)] custom-scrollbarThin">
             <table className="w-full text-left text-[13px] border-collapse min-w-[1000px]">
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
+                  <SelectAllTh sel={sel} />
                   <th className="px-6 py-5 font-black text-slate-700 uppercase tracking-wider text-[11px] border-r border-slate-100 w-16 text-center">#</th>
 
                   {visibleColumns.includes('id') && (
@@ -424,16 +430,17 @@ export default function UsersList() {
               <tbody className="divide-y divide-slate-50">
                 {isLoading && (
                   <tr>
-                    <td colSpan={visibleColumns.includes('id') ? 8 : 7} className="px-6 py-10 text-center text-slate-400 font-medium italic">Loading users...</td>
+                    <td colSpan={visibleColumns.includes('id') ? 9 : 8} className="px-6 py-10 text-center text-slate-400 font-medium italic">Loading users...</td>
                   </tr>
                 )}
                 {!isLoading && filteredUsers.length === 0 && (
                   <tr>
-                    <td colSpan={visibleColumns.includes('id') ? 8 : 7} className="px-6 py-10 text-center text-slate-400 font-medium italic">No users found.</td>
+                    <td colSpan={visibleColumns.includes('id') ? 9 : 8} className="px-6 py-10 text-center text-slate-400 font-medium italic">No users found.</td>
                   </tr>
                 )}
                 {!isLoading && filteredUsers.map((user, idx) => (
                   <tr key={user._id} className="group hover:bg-indigo-50/20 transition-all duration-200">
+                    <SelectTd sel={sel} id={user._id} />
                     <td className="px-6 py-5 text-center border-r border-slate-50">
                       <span className="font-bold text-slate-600 group-hover:text-slate-900 transition-colors">
                         {idx + 1}

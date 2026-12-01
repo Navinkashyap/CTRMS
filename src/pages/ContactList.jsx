@@ -32,6 +32,8 @@ import {
   ArrowDown
 } from 'lucide-react';
 import { getContacts, deleteContact } from '../lib/contactApi';
+import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
+import { useRowSelection } from '../lib/useRowSelection';
 
 const initialContacts = [
   { id: 1, clientId: 'CL001', clientCode: 'CC001', firstName: 'Aham', lastName: 'Brahmasmi', phone: '+91 12346 57890', email: 'admin@example.com', company: 'ADK Fortune - Delhi', status: 'Inactive', dob: '1990-05-15', gender: 'Male', companyId: 'CP001', designation: 'Admin', country: 'India', region: 'North', city: 'Delhi', countryCode: 'IN', isoCode: 'IND' },
@@ -98,7 +100,7 @@ export default function ContactList() {
   // Default visible columns as per normal view
   const [visibleColumns, setVisibleColumns] = useState(['fullName', 'phone', 'email', 'designation', 'department']);
   const [tempVisibleColumns, setTempVisibleColumns] = useState(visibleColumns);
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'fullName', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';
@@ -182,6 +184,7 @@ export default function ContactList() {
     );
   };
 
+  const sel = useRowSelection(filteredContacts);
   return (
     <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
       <div className="max-w-[1400px] mx-auto space-y-4">
@@ -237,11 +240,14 @@ export default function ContactList() {
           </div>
         </div>
 
+        <EmailBar sel={sel} rows={filteredContacts} getEmail={(r) => r.email} />
+
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
           <div className="overflow-auto max-h-[calc(100vh-260px)] custom-scrollbarThin">
             <table className="w-full text-left text-sm border-collapse min-w-[1000px]">
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
+                  <SelectAllTh sel={sel} />
                   {visibleColumns.includes('fullName') && renderSortableHeader('fullName', 'Full Name')}
                   {visibleColumns.includes('countryCode') && renderSortableHeader('countryCode', 'Country Code')}
                   {visibleColumns.includes('phone') && renderSortableHeader('phone', 'Phone')}
@@ -254,7 +260,7 @@ export default function ContactList() {
               <tbody className="divide-y divide-slate-100/80">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={visibleColumns.length + 1} className="px-8 py-16 text-center">
+                    <td colSpan={visibleColumns.length + 2} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <Loader2 className="w-10 h-10 animate-spin text-indigo-500" />
                         <p className="font-medium text-slate-500">Loading contacts...</p>
@@ -263,7 +269,7 @@ export default function ContactList() {
                   </tr>
                 ) : filteredContacts.length === 0 ? (
                   <tr>
-                    <td colSpan={visibleColumns.length + 1} className="px-8 py-16 text-center">
+                    <td colSpan={visibleColumns.length + 2} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <Search className="w-12 h-12 text-slate-200" />
                         <p className="font-medium text-slate-500">No contacts found matching your search.</p>
@@ -273,6 +279,7 @@ export default function ContactList() {
                 ) : (
                   filteredContacts.map((contact) => (
                     <tr key={contact._id} className="group hover:bg-slate-50/50 transition-colors">
+                      <SelectTd sel={sel} id={contact._id} />
                       {visibleColumns.includes('fullName') && (
                         <td className="px-6 py-4">
                           <div 

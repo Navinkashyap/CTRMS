@@ -100,7 +100,7 @@ export default function InvoiceList() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'invoiceNumber', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';

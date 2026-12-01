@@ -162,7 +162,7 @@ export default function ProjectsList() {
     loadProjects();
   }, []);
 
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'projectName', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';

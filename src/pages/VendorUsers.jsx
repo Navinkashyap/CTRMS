@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Search, Pencil, Trash2, X, Eye, EyeOff, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import axios from 'axios';
+import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
+import { useRowSelection } from '../lib/useRowSelection';
 
 // Same endpoint the Vendor Manager portal uses to create vendors (VMSUser, role "Vendor").
 // Admin and VMS tokens share one JWT secret, so the admin token is accepted here.
@@ -43,7 +45,7 @@ export default function VendorUsers() {
   const [form, setForm] = useState(emptyForm);
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';
@@ -166,6 +168,7 @@ export default function VendorUsers() {
     }
   };
 
+  const sel = useRowSelection(filtered);
   return (
     <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
       <div className="max-w-[1400px] mx-auto space-y-4">
@@ -206,11 +209,14 @@ export default function VendorUsers() {
           </div>
         </div>
 
+        <EmailBar sel={sel} rows={filtered} getEmail={(r) => r.email} />
+
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative">
           <div className="overflow-auto max-h-[calc(100vh-260px)] custom-scrollbar">
             <table className="w-full text-left text-sm border-collapse min-w-[800px]">
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
+                  <SelectAllTh sel={sel} />
                 <th className="px-6 py-4 font-semibold text-slate-500 text-xs uppercase tracking-wider">S.No.</th>
                 {[
                   { label: 'Name', key: 'name' },
@@ -246,14 +252,14 @@ export default function VendorUsers() {
             <tbody className="divide-y divide-slate-100">
               {loading && (
                 <tr>
-                  <td colSpan={7} className="px-8 py-16 text-center text-slate-500 font-medium">
+                  <td colSpan={8} className="px-8 py-16 text-center text-slate-500 font-medium">
                     Loading vendors...
                   </td>
                 </tr>
               )}
               {!loading && filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-8 py-16 text-center text-slate-500 font-medium">
+                  <td colSpan={8} className="px-8 py-16 text-center text-slate-500 font-medium">
                     No vendors found.
                   </td>
                 </tr>
@@ -261,6 +267,7 @@ export default function VendorUsers() {
               {!loading &&
                 filtered.map((v, idx) => (
                   <tr key={v._id} className="hover:bg-slate-50/50 transition-colors">
+                    <SelectTd sel={sel} id={v._id} />
                     <td className="px-6 py-4 text-slate-400 font-medium">{idx + 1}</td>
                     <td className="px-6 py-4 font-semibold text-slate-900">{v.name}</td>
                     <td className="px-6 py-4 text-slate-600">{v.email}</td>

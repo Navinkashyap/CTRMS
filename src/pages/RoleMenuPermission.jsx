@@ -30,7 +30,6 @@ import {
   Link,
   Users,
   Store,
-  FileCheck,
   ListTodo,
   CheckCircle2,
   Building2,
@@ -47,20 +46,20 @@ import { getRolePermissions, saveRoleMenuPermissions } from '../lib/rolePermissi
 const menus = [
   { name: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
   { name: 'Master', icon: <Database className="w-4 h-4" /> },
-  { name: 'Country', icon: <Globe className="w-4 h-4" />, indent: true },
-  { name: 'State', icon: <Map className="w-4 h-4" />, indent: true },
-  { name: 'District', icon: <Layers className="w-4 h-4" />, indent: true },
   { name: 'City', icon: <MapPin className="w-4 h-4" />, indent: true },
-  { name: 'Mother Tongue', icon: <Mic2 className="w-4 h-4" />, indent: true },
-  { name: 'Services', icon: <Settings2 className="w-4 h-4" />, indent: true },
-  { name: 'Tool', icon: <Wrench className="w-4 h-4" />, indent: true },
+  { name: 'Country', icon: <Globe className="w-4 h-4" />, indent: true },
   { name: 'Currency', icon: <Coins className="w-4 h-4" />, indent: true },
-  { name: 'Language', icon: <Languages className="w-4 h-4" />, indent: true },
-  { name: 'Specialization', icon: <Lightbulb className="w-4 h-4" />, indent: true },
-  { name: 'Quality', icon: <Star className="w-4 h-4" />, indent: true },
   { name: 'Deadline', icon: <Clock className="w-4 h-4" />, indent: true },
-  { name: 'Type', icon: <Tag className="w-4 h-4" />, indent: true },
+  { name: 'District', icon: <Layers className="w-4 h-4" />, indent: true },
+  { name: 'Language', icon: <Languages className="w-4 h-4" />, indent: true },
   { name: 'Membership', icon: <IdCard className="w-4 h-4" />, indent: true },
+  { name: 'Mother Tongue', icon: <Mic2 className="w-4 h-4" />, indent: true },
+  { name: 'Quality', icon: <Star className="w-4 h-4" />, indent: true },
+  { name: 'Services', icon: <Settings2 className="w-4 h-4" />, indent: true },
+  { name: 'Specialization', icon: <Lightbulb className="w-4 h-4" />, indent: true },
+  { name: 'State', icon: <Map className="w-4 h-4" />, indent: true },
+  { name: 'Tool', icon: <Wrench className="w-4 h-4" />, indent: true },
+  { name: 'Type', icon: <Tag className="w-4 h-4" />, indent: true },
   { name: 'Role', icon: <ShieldCheck className="w-4 h-4" /> },
   { name: 'Manage Role', icon: <UserCog className="w-4 h-4" />, indent: true },
   { name: 'Action', icon: <Zap className="w-4 h-4" />, indent: true },
@@ -74,7 +73,6 @@ const menus = [
   { name: 'Vendor', icon: <Store className="w-4 h-4" /> },
   { name: 'Manage Vendors', icon: <Store className="w-4 h-4" />, indent: true },
   { name: 'Vendor Profile', icon: <UserCog className="w-4 h-4" />, indent: true },
-  { name: 'Evaluation', icon: <FileCheck className="w-4 h-4" />, indent: true },
   { name: 'Available Tasks', icon: <ListTodo className="w-4 h-4" /> },
   { name: 'Assigned Tasks', icon: <CheckCircle2 className="w-4 h-4" /> },
   { name: 'Clients', icon: <Building2 className="w-4 h-4" /> },
@@ -154,7 +152,7 @@ export default function RoleMenuPermission() {
       <div className="max-w-[1200px] mx-auto space-y-8">
 
         {/* Modern Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white/40 backdrop-blur-md p-6 rounded-[2.5rem] border border-white/60 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-white/60 shadow-sm">
           <div className="space-y-1">
             <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent italic">
               Role Menu Permission
@@ -171,7 +169,7 @@ export default function RoleMenuPermission() {
               <input
                 type="text"
                 placeholder="Search menus..."
-                className="pl-10 pr-4 py-2.5 bg-white/80 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all shadow-sm w-64"
+                className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all shadow-sm w-64"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -183,12 +181,12 @@ export default function RoleMenuPermission() {
         </div>
 
         {/* Permission Matrix Card */}
-        <div className="bg-white/80 backdrop-blur-xl border border-white rounded-[3rem] shadow-2xl shadow-slate-200/60 overflow-hidden relative border-t-4 border-t-indigo-600">
-          <div className="overflow-x-auto custom-scrollbar">
+        <div className="bg-white border border-slate-100 rounded-[2rem] shadow-xl shadow-slate-200/60 overflow-hidden relative border-t-4 border-t-indigo-600">
+          <div data-no-export className="overflow-x-auto custom-scrollbar">
             <table className="w-full text-left text-[13px] border-collapse min-w-[1280px]">
               <thead className="sticky top-0 z-10">
-                <tr className="bg-slate-50/80 backdrop-blur-md border-b border-slate-100">
-                  <th className="px-8 py-6 font-black text-slate-600 uppercase tracking-[0.2em] text-[10px] bg-slate-50/50 sticky left-0 z-20 w-[240px]">Menu Hierarchy</th>
+                <tr className="bg-slate-50 border-b border-slate-100">
+                  <th className="px-8 py-6 font-black text-slate-600 uppercase tracking-[0.2em] text-[10px] bg-slate-50 sticky left-0 z-20 w-[240px]">Menu Hierarchy</th>
                   {roles.map((role, idx) => (
                     <th key={`${role}-${idx}`} className="px-4 py-6 font-black text-slate-900 text-center whitespace-nowrap min-w-[110px]">
                       <div className="flex flex-col items-center gap-1">
@@ -206,10 +204,10 @@ export default function RoleMenuPermission() {
                   </tr>
                 )}
                 {!isLoading && filteredMenus.map((menu, mIdx) => (
-                  <tr key={menu.name} className="group hover:bg-indigo-50/20 transition-all duration-200">
-                    <td className={`px-8 py-5 sticky left-0 z-10 bg-white/95 backdrop-blur-sm group-hover:bg-indigo-50/40 transition-colors border-r border-slate-50 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.02)] ${menu.indent ? 'pl-14' : ''}`}>
+                  <tr key={menu.name} className="group hover:bg-indigo-50/40">
+                    <td className={`px-8 py-5 sticky left-0 z-10 bg-white group-hover:bg-indigo-50 border-r border-slate-100 ${menu.indent ? 'pl-14' : ''}`}>
                       <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-xl transition-all shadow-sm ${menu.indent ? 'bg-slate-50 text-slate-600 group-hover:bg-white group-hover:text-indigo-600' : 'bg-indigo-600 text-white shadow-indigo-100'}`}>
+                        <div className={`p-2 rounded-xl ${menu.indent ? 'bg-slate-50 text-slate-600' : 'bg-indigo-600 text-white'}`}>
                           {menu.icon}
                         </div>
                         <span className={`font-bold tracking-tight text-[14px] ${menu.indent ? 'text-slate-600 group-hover:text-indigo-700' : 'text-slate-900'}`}>{menu.name}</span>
@@ -218,12 +216,12 @@ export default function RoleMenuPermission() {
                     {roles.map((role, rIdx) => {
                       const isChecked = permissions[permKey(role, menu.name)];
                       return (
-                        <td key={`${role}-${rIdx}`} className={`px-4 py-5 text-center ${!menu.indent ? 'bg-amber-50/30 group-hover:bg-amber-100/40 transition-colors' : ''}`}>
+                        <td key={`${role}-${rIdx}`} className={`px-4 py-5 text-center ${!menu.indent ? 'bg-amber-50/40' : ''}`}>
                           <button
                             type="button"
                             onClick={() => togglePermission(role, menu.name)}
-                            className={`inline-flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-300 ${isChecked
-                                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 scale-110'
+                            className={`inline-flex items-center justify-center w-9 h-9 rounded-xl ${isChecked
+                                ? 'bg-indigo-600 text-white'
                                 : 'bg-slate-50 text-slate-300 hover:bg-slate-100 hover:text-slate-600'
                               }`}
                           >

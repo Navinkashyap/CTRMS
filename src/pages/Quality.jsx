@@ -28,7 +28,7 @@ export default function Quality() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'type', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

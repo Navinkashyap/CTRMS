@@ -11,7 +11,7 @@ export default function MangerRole() {
   const [formData, setFormData] = useState({ roleName: '', abbreviation: '', level: '', status: 'Active' });
   const [notification, setNotification] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'roleName', direction: 'asc' });
 
   useEffect(() => {
     fetchRoles();

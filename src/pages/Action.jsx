@@ -11,7 +11,7 @@ export default function Action() {
   const [formData, setFormData] = useState({ action: '', description: '', status: 'Active' });
   const [notification, setNotification] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'action', direction: 'asc' });
 
   useEffect(() => {
     fetchActions();

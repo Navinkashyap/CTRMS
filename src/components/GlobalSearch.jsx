@@ -8,7 +8,6 @@ import { getContacts } from "../lib/contactApi";
 import { getProjects } from "../lib/projectApi";
 import { getInvoices } from "../lib/invoiceApi";
 import { getVendors } from "../lib/vendorApi";
-import { getProjectManagers } from "../lib/projectManagerApi";
 import { getUsers } from "../lib/userApi";
 import { getLanguages } from "../lib/languageApi";
 import { getMotherTongues } from "../lib/motherTongueApi";
@@ -20,7 +19,7 @@ import { getCountries } from "../lib/countryApi";
 
 // One search box for the whole admin: it finds menu pages instantly and, once the
 // user focuses it, loads the records behind the main screens (clients, contacts,
-// projects, invoices, vendors, project managers, users and the master lists) and
+// projects, invoices, vendors, users and the master lists) and
 // matches the query against every text/number field of each record.
 
 const MAX_PER_GROUP = 5;
@@ -95,13 +94,6 @@ const SOURCES = [
     title: (r) => r.name || fullName(r) || r.code || "Vendor",
     subtitle: (r) => [r.code, r.email].filter(Boolean).join(" · "),
     to: () => "/vendors/vendor-users",
-  },
-  {
-    group: "Project Managers",
-    load: getProjectManagers,
-    title: (r) => r.name || r.email || "Project Manager",
-    subtitle: (r) => r.email || "",
-    to: () => "/project-managers",
   },
   {
     group: "Users",

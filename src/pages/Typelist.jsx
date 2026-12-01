@@ -10,7 +10,7 @@ export default function Typelist() {
   const [formData, setFormData] = useState({ type: '', status: 'Active' });
   const [notification, setNotification] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'type', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';

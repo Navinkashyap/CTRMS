@@ -14,6 +14,8 @@ import {
   Trash2
 } from 'lucide-react';
 import { getVendors, createVendor, updateVendor, deleteVendor } from '../lib/vendorApi';
+import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
+import { useRowSelection } from '../lib/useRowSelection';
 
 // Initial data placeholder removed - fetching from API instead
 
@@ -79,7 +81,7 @@ export default function VendorList() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';
@@ -121,6 +123,7 @@ export default function VendorList() {
     return result;
   }, [vendors, filters, sortConfig]);
 
+  const sel = useRowSelection(filteredVendors);
   return (
     <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
       <div className="max-w-[1400px] mx-auto space-y-4">
@@ -204,11 +207,14 @@ export default function VendorList() {
         </div>
 
         {/* Premium Vendor Table */}
+        <EmailBar sel={sel} rows={filteredVendors} getEmail={(r) => r.email} />
+
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative">
           <div className="overflow-auto max-h-[calc(100vh-320px)] custom-scrollbarThin">
             <table className="w-full text-left text-sm border-collapse min-w-[900px]">
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
+                  <SelectAllTh sel={sel} />
                   <th className="px-6 py-3 w-32 align-top">
                     <div className="flex flex-col gap-2">
                       <div
@@ -308,6 +314,7 @@ export default function VendorList() {
               <tbody className="divide-y divide-slate-100/80">
                 {filteredVendors.map((vendor, index) => (
                   <tr key={vendor._id} className="group hover:bg-slate-50/50 transition-colors align-middle">
+                    <SelectTd sel={sel} id={vendor._id} />
                     <td className="px-6 py-4">
                       <span className="inline-block px-2 py-1 rounded bg-slate-100 text-slate-600 font-mono text-[11px] font-semibold border border-slate-200 text-center">
                         {vendor.code}
