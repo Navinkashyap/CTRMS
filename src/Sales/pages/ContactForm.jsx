@@ -315,7 +315,7 @@ const ContactForm = () => {
                   <option value="" disabled>Select client</option>
                   {sortedClients.map((c) => (
                     <option key={c._id} value={c._id}>
-                      {c.name} {c.membershipCode ? `(${c.membershipCode})` : ""}
+                      {c.name}
                     </option>
                   ))}
                 </SelectField>

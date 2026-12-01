@@ -51,6 +51,8 @@ const Dashboard = () => {
     vendorsCount: 0,
     invoicesCount: 0,
     totalRevenue: 0,
+    otherCurrencyRevenue: [],
+    inRange: { projects: 0, clients: 0, vendors: 0, invoices: 0, revenue: 0 },
     upcomingDeadlines: [],
     unpaidInvoices: [],
     topClients: [],
@@ -121,38 +123,47 @@ const Dashboard = () => {
     fetchData();
   }, [dateRange]);
 
+  // Headline numbers are all-time totals (they match the list pages). The badge shows
+  // how many were added inside the selected range instead of an invented percentage.
+  const inRange = dashboardData.inRange || {};
+  const rangeLabel = dateRange === "All Time" ? "all time" : dateRange.toLowerCase();
+  const added = (n) => ({
+    trend: dateRange === "All Time" ? "All time" : `+${(n || 0).toLocaleString()} · ${rangeLabel}`,
+    isUp: true,
+  });
+
   const stats = [
     {
       label: "Total Projects",
-      value: dashboardData.projectsCount,
+      value: (dashboardData.projectsCount || 0).toLocaleString(),
       subStats: { pending: dashboardData.pendingProjects, completed: dashboardData.completedProjects },
-      trend: "+14.5%",
-      isUp: true,
+      ...added(inRange.projects),
       color: "#6366f1",
       data: "M0 25 Q 15 20, 30 25 T 60 15 T 80 5 T 100 10",
       icon: Briefcase,
       gradient: "from-indigo-500 to-blue-600",
       path: "/projects",
     },
-    { label: "Total Clients", value: dashboardData.clientsCount, trend: "+8.4%", isUp: true, color: "#06b6d4", data: "M0 25 L 20 20 L 40 22 L 60 10 L 80 15 L 100 5", icon: Users, gradient: "from-cyan-500 to-blue-500", path: "/clients" },
+    { label: "Total Clients", value: (dashboardData.clientsCount || 0).toLocaleString(), ...added(inRange.clients), color: "#06b6d4", data: "M0 25 L 20 20 L 40 22 L 60 10 L 80 15 L 100 5", icon: Users, gradient: "from-cyan-500 to-blue-500", path: "/clients" },
     {
       label: "Total Revenue",
       value: `₹${(dashboardData.totalRevenue || 0).toLocaleString()}`,
-      subStats: { invoicesCount: dashboardData.invoicesCount },
-      trend: "+1.2%",
-      isUp: true,
+      subStats: { invoicesCount: dashboardData.invoicesCount, otherCurrency: dashboardData.otherCurrencyRevenue },
+      ...(dateRange === "All Time"
+        ? { trend: "All time", isUp: true }
+        : { trend: `+₹${(inRange.revenue || 0).toLocaleString()} · ${rangeLabel}`, isUp: true }),
       color: "#8b5cf6",
       data: "M0 20 Q 20 5, 40 15 T 70 20 T 100 5",
       icon: DollarSign,
       gradient: "from-purple-500 to-violet-600",
       path: "/invoice",
     },
-    { label: "Total Vendors", value: dashboardData.vendorsCount, trend: "+3.1%", isUp: true, color: "#ec4899", data: "M0 10 Q 20 25, 40 15 T 70 5 T 100 20", icon: UserCheck, gradient: "from-pink-500 to-rose-600", path: "/vendors" },
+    { label: "Total Vendors", value: (dashboardData.vendorsCount || 0).toLocaleString(), ...added(inRange.vendors), color: "#ec4899", data: "M0 10 Q 20 25, 40 15 T 70 5 T 100 20", icon: UserCheck, gradient: "from-pink-500 to-rose-600", path: "/vendors" },
   ];
 
   const quickActions = [
     { name: "Add Client", icon: Plus, color: "bg-blue-600", shadow: "shadow-blue-200", path: "/clients/add-client" },
-    { name: "Create Invoice", icon: FileText, color: "bg-purple-600", shadow: "shadow-purple-200", path: "/invoice" },
+    { name: "Create Invoice", icon: FileText, color: "bg-purple-600", shadow: "shadow-purple-200", path: "/invoice/add-invoice" },
     { name: "Add Project", icon: Briefcase, color: "bg-indigo-600", shadow: "shadow-indigo-200", path: "/projects/add-project" },
     { name: "Settings", icon: Settings, color: "bg-slate-700", shadow: "shadow-slate-300", path: "/menus" },
   ];
@@ -275,6 +286,11 @@ const Dashboard = () => {
                       <div className="w-1.5 h-1.5 rounded-full bg-purple-500"></div>
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{stat.subStats.invoicesCount} Invoices Generated</span>
                     </div>
+                    {Array.isArray(stat.subStats.otherCurrency) && stat.subStats.otherCurrency.length > 0 && (
+                      <span className="text-[10px] font-bold text-slate-500 tracking-wider">
+                        {stat.subStats.otherCurrency.map((c) => `${c.currency} ${Math.round(c.total).toLocaleString()}`).join(' · ')}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -413,7 +429,7 @@ const Dashboard = () => {
                       const date = new Date(p.deadline || p.dueDate);
                       const isOverdue = date < new Date();
                       return (
-                        <div key={i} onClick={() => navigate(`/projects/view/${p._id || p.projectId}`)} className="flex justify-between items-center p-4 bg-slate-50/50 rounded-2xl border border-slate-100 hover:bg-white hover:shadow-lg hover:shadow-amber-100 transition-all cursor-pointer">
+                        <div key={i} onClick={() => navigate(`/projects/view-project/${p._id}`)} className="flex justify-between items-center p-4 bg-slate-50/50 rounded-2xl border border-slate-100 hover:bg-white hover:shadow-lg hover:shadow-amber-100 transition-all cursor-pointer">
                           <div>
                             <p className="text-sm font-black text-slate-800">{p.projectName || p.projectId}</p>
                             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mt-1">Due: {date.toLocaleDateString()}</p>
@@ -444,7 +460,7 @@ const Dashboard = () => {
                       <div key={i} onClick={() => navigate(`/invoice`)} className="flex justify-between items-center p-4 bg-slate-50/50 rounded-2xl border border-slate-100 hover:bg-white hover:shadow-lg hover:shadow-rose-100 transition-all cursor-pointer">
                         <div>
                           <p className="text-sm font-black text-slate-800">{inv.invoiceNumber}</p>
-                          <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mt-1">{inv.client?.companyName || inv.client?.clientName || 'Client'}</p>
+                          <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mt-1">{inv.client?.name || inv.billToCompany || 'Client'}</p>
                         </div>
                         <div className="text-right">
                           <p className="text-sm font-black text-slate-800">₹{(inv.totalAmount || 0).toLocaleString()}</p>
@@ -519,7 +535,7 @@ const Dashboard = () => {
                             #{i + 1}
                           </div>
                           <div>
-                            <p className="text-sm font-black text-slate-200 group-hover/item:text-cyan-400 transition-colors">{client.companyName || client.clientName || 'Unknown Client'}</p>
+                            <p className="text-sm font-black text-slate-200 group-hover/item:text-cyan-400 transition-colors">{client.name || client.companyName || client.clientName || 'Unknown Client'}</p>
                             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-0.5">{client.clientType || 'Corporate'}</p>
                           </div>
                         </div>

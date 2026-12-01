@@ -31,50 +31,91 @@ router.get("/", async (req, res) => {
     const matchQuery = startDate ? { createdAt: { $gte: startDate } } : {};
     const invoiceMatchQuery = startDate ? { invoiceDate: { $gte: startDate } } : {};
 
-    // Basic Counts
-    const projectsCount = await Project.countDocuments(matchQuery);
-    const clientsCount = await Client.countDocuments(matchQuery);
-    const vendorsCount = await Vendor.countDocuments(matchQuery);
-    const invoicesCount = await Invoice.countDocuments(invoiceMatchQuery);
+    const COMPLETED = [
+      { status: { $regex: /^completed$/i } },
+      { projectStatus: { $regex: /^completed$/i } },
+    ];
+    // Revenue is what has actually been issued: drafts are not invoices yet.
+    const ISSUED = { status: { $not: { $regex: /^draft$/i } } };
+    // An invoice without a currency was raised in INR (the schema default).
+    const INR = { $or: [{ currency: { $exists: false } }, { currency: null }, { currency: "" }, { currency: "INR" }] };
 
-    // Projects specific calculations
-    const completedProjects = await Project.countDocuments({
-      ...matchQuery,
-      $or: [
-        { status: { $regex: /^completed$/i } },
-        { projectStatus: { $regex: /^completed$/i } }
-      ]
-    });
+    // The headline numbers are ALL-TIME totals, so they always equal what the
+    // Projects / Clients / Vendors / Invoice lists show. (They used to follow the
+    // date range, which made "Total Projects" smaller than the project list.)
+    // The selected range only drives the "new in range" figures and the charts.
+    const [
+      projectsCount,
+      clientsCount,
+      vendorsCount,
+      invoicesCount,
+      completedProjects,
+      newProjects,
+      newClients,
+      newVendors,
+      newInvoices,
+    ] = await Promise.all([
+      Project.countDocuments(),
+      Client.countDocuments(),
+      Vendor.countDocuments(),
+      Invoice.countDocuments(),
+      Project.countDocuments({ $or: COMPLETED }),
+      Project.countDocuments(matchQuery),
+      Client.countDocuments(matchQuery),
+      Vendor.countDocuments(matchQuery),
+      Invoice.countDocuments(invoiceMatchQuery),
+    ]);
     const pendingProjects = projectsCount - completedProjects;
 
-    // Upcoming deadlines (Top 5 closest future deadlines)
-    const upcomingDeadlines = await Project.find({
+    // Upcoming deadlines: open projects only. Nearest future date first, then the
+    // overdue ones (most recently missed first) so ancient leftovers don't bury
+    // what is actually due next.
+    const openWithDates = await Project.find({
       $and: [
         { status: { $not: { $regex: /^completed$/i } } },
         { projectStatus: { $not: { $regex: /^completed$/i } } },
-        {
-          $or: [
-            { deadline: { $exists: true, $ne: null } },
-            { dueDate: { $exists: true, $ne: null } }
-          ]
-        }
-      ]
+        { $or: [{ deadline: { $exists: true, $ne: null } }, { dueDate: { $exists: true, $ne: null } }] },
+      ],
     })
-    .sort({ deadline: 1, dueDate: 1 })
-    .limit(5);
+      .select("projectName projectId projectCode deadline dueDate")
+      .lean();
+    const now = Date.now();
+    const dueOf = (p) => new Date(p.deadline || p.dueDate).getTime();
+    const upcomingDeadlines = openWithDates
+      .filter((p) => Number.isFinite(dueOf(p)))
+      .sort((a, b) => {
+        const aFuture = dueOf(a) >= now;
+        const bFuture = dueOf(b) >= now;
+        if (aFuture !== bFuture) return aFuture ? -1 : 1;
+        return aFuture ? dueOf(a) - dueOf(b) : dueOf(b) - dueOf(a);
+      })
+      .slice(0, 5);
 
-    // Invoices calculations
-    const totalRevenueResult = await Invoice.aggregate([
-      { $match: invoiceMatchQuery },
-      { $group: { _id: null, total: { $sum: "$totalAmount" } } }
+    // Revenue: INR is the headline (the dashboard shows ₹); any other currency is
+    // reported separately instead of being added to rupees.
+    const revenueGroups = await Invoice.aggregate([
+      { $match: ISSUED },
+      {
+        $group: {
+          _id: { $cond: [{ $in: [{ $ifNull: ["$currency", "INR"] }, ["", "INR"]] }, "INR", "$currency"] },
+          total: { $sum: "$totalAmount" },
+        },
+      },
     ]);
-    const totalRevenue = totalRevenueResult.length > 0 ? totalRevenueResult[0].total : 0;
+    const totalRevenue = revenueGroups.find((r) => r._id === "INR")?.total || 0;
+    const otherCurrencyRevenue = revenueGroups
+      .filter((r) => r._id !== "INR")
+      .map((r) => ({ currency: r._id, total: r.total }));
+    const [{ total: newRevenue = 0 } = {}] = await Invoice.aggregate([
+      { $match: { ...invoiceMatchQuery, ...ISSUED, ...INR } },
+      { $group: { _id: null, total: { $sum: "$totalAmount" } } },
+    ]);
 
     // Unpaid Invoices
     const unpaidInvoices = await Invoice.find({
-      status: { $regex: /^(pending|overdue|draft)$/i } // Exclude Paid
+      status: { $regex: /^(pending|overdue)$/i } // issued but not paid (drafts excluded)
     })
-    .populate("client", "clientName companyName")
+    .populate("client", "name")
     .sort({ createdAt: -1, invoiceDate: -1 })
     .limit(5);
 
@@ -121,7 +162,7 @@ router.get("/", async (req, res) => {
     latestClients.forEach(c => {
       activities.push({
         title: "New Client Onboarded",
-        desc: c.companyName || c.clientName || "A new client registered",
+        desc: c.name || "A new client registered",
         time: "Recently",
         dot: "bg-emerald-500",
         date: c.createdAt || new Date()
@@ -147,6 +188,15 @@ router.get("/", async (req, res) => {
         vendorsCount,
         invoicesCount,
         totalRevenue,
+        otherCurrencyRevenue,
+        // Created inside the selected range (all-time when range is "All Time").
+        inRange: {
+          projects: newProjects,
+          clients: newClients,
+          vendors: newVendors,
+          invoices: newInvoices,
+          revenue: newRevenue,
+        },
         upcomingDeadlines,
         unpaidInvoices,
         topClients,

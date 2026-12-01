@@ -34,8 +34,8 @@ const ClientList = () => {
   };
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div className="flex flex-col h-[calc(100vh-3rem)]">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 mb-5">
         <form onSubmit={handleSearch} className="flex gap-2">
           <input
             value={search}
@@ -55,8 +55,8 @@ const ClientList = () => {
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <div className="max-h-[70vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex-1 min-h-0 flex flex-col">
+        <div className="flex-1 min-h-0 overflow-y-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 text-xs uppercase tracking-wider shadow-sm">
               <tr>

@@ -94,7 +94,7 @@ const ProjectForm = () => {
             <select name="client" required value={form.client} onChange={handleChange} className={inputCls}>
               <option value="">Select client</option>
               {sortedClients.map((c) => (
-                <option key={c._id} value={c._id}>{c.name} ({c.membershipCode})</option>
+                <option key={c._id} value={c._id}>{c.name}</option>
               ))}
             </select>
           </div>

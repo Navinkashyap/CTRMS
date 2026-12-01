@@ -648,7 +648,7 @@ export default function AddContact() {
                   <option value="" disabled>Select client</option>
                   {sortedClients.map((client) => (
                     <option key={client._id} value={client.name}>
-                      {client.name} {client.membershipCode ? `(${client.membershipCode})` : ''}
+                      {client.name}
                     </option>
                   ))}
                 </SelectField>

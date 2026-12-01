@@ -25,16 +25,16 @@ const SalesUsersList = () => {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-5">
+    <div className="flex flex-col h-[calc(100vh-3rem)]">
+      <div className="shrink-0 flex items-center justify-between mb-5">
         <p className="text-sm text-slate-500">Create and manage Sales Manager accounts and their permissions.</p>
         <Link to="/sales/users/add" className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">
           + Add Sales Manager
         </Link>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <div className="max-h-[70vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex-1 min-h-0 flex flex-col">
+        <div className="flex-1 min-h-0 overflow-y-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 text-xs uppercase tracking-wider shadow-sm">
               <tr>
