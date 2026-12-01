@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { getClient, getContacts, getProjects } from '../lib/salesApi';
 import { hasSalesPermission } from '../lib/permissions';
+import { contactName, formatPhone } from '../lib/format';
 
 export default function ViewClient() {
   const navigate = useNavigate();
@@ -313,13 +314,13 @@ export default function ViewClient() {
                               hasSalesPermission('contacts', 'edit') ? 'cursor-pointer' : ''
                             }`}
                           >
-                            <p className="font-semibold text-slate-800 text-sm capitalize">{c.salutation ? `${c.salutation} ` : ''}{c.firstName} {c.lastName}</p>
+                            <p className="font-semibold text-slate-800 text-sm capitalize">{contactName(c)}</p>
                             <p className="text-xs text-slate-500">
                               {[c.designation, c.department].filter(Boolean).join(' · ') || '—'}
                             </p>
                             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
                               {c.email && <span className="flex items-center gap-1"><Mail className="w-3 h-3" />{c.email}</span>}
-                              {c.phone && <span className="flex items-center gap-1"><Phone className="w-3 h-3" />{c.countryCode} {c.phone}</span>}
+                              {c.phone && <span className="flex items-center gap-1"><Phone className="w-3 h-3" />{formatPhone(c.countryCode, c.phone)}</span>}
                             </div>
                           </div>
                         ))}

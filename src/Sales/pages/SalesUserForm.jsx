@@ -11,8 +11,8 @@ const emptyForm = {
   gender: "",
   status: "Active",
   permissions: {
-    clients: { add: true, view: true, edit: true },
-    contacts: { add: true, view: true, edit: true },
+    clients: { add: true, view: true, edit: true, delete: false },
+    contacts: { add: true, view: true, edit: true, delete: false },
     projects: { create: true, view: true },
   },
 };
@@ -159,8 +159,8 @@ const SalesUserForm = () => {
           <p className="text-sm font-semibold text-slate-800 mb-1">Permissions</p>
           <p className="text-xs text-slate-500 mb-3">Control exactly what this Sales Manager can do.</p>
           <div className="border border-slate-200 rounded-xl px-4">
-            <PermissionRow module="clients" actions={["add", "view", "edit"]} permissions={form.permissions} onToggle={togglePermission} />
-            <PermissionRow module="contacts" actions={["add", "view", "edit"]} permissions={form.permissions} onToggle={togglePermission} />
+            <PermissionRow module="clients" actions={["add", "view", "edit", "delete"]} permissions={form.permissions} onToggle={togglePermission} />
+            <PermissionRow module="contacts" actions={["add", "view", "edit", "delete"]} permissions={form.permissions} onToggle={togglePermission} />
             <PermissionRow module="projects" actions={["create", "view"]} permissions={form.permissions} onToggle={togglePermission} />
           </div>
         </div>

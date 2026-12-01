@@ -50,15 +50,19 @@ const adminSchema = new mongoose.Schema(
     // these to control exactly what a Sales Manager can do. Ignored for
     // superadmin/other roles, which keep unrestricted access.
     permissions: {
+      // `delete` is opt-in: existing and new Sales Managers cannot delete
+      // clients/contacts until an admin ticks it.
       clients: {
         add: { type: Boolean, default: true },
         view: { type: Boolean, default: true },
         edit: { type: Boolean, default: true },
+        delete: { type: Boolean, default: false },
       },
       contacts: {
         add: { type: Boolean, default: true },
         view: { type: Boolean, default: true },
         edit: { type: Boolean, default: true },
+        delete: { type: Boolean, default: false },
       },
       projects: {
         create: { type: Boolean, default: true },

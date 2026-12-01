@@ -4,10 +4,12 @@
 // up in the admin's own Clients/Projects pages too), but are gated by JWT
 // auth + per-account permission flags, unlike the existing /api/clients etc.
 import express from "express";
+import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import Client from "../models/Client.js";
 import Contact from "../models/Contact.js";
 import Project from "../models/Project.js";
+import Invoice from "../models/Invoice.js";
 import Admin from "../models/Admin.js";
 import VMSProject from "../VMS/models/VMSProject.js";
 import Language from "../models/Language.js";
@@ -34,6 +36,17 @@ import { uploadedFileUrl } from "../utils/s3Upload.js";
 import { requireAuth, requireRole, requirePermission } from "../middleware/auth.js";
 
 const router = express.Router();
+
+// Split a search box value into case-insensitive, regex-escaped word matchers.
+// The text is user-typed (and now sent on every keystroke), so characters like
+// "(" or "[" must never reach MongoDB as regex syntax.
+const searchTerms = (value) =>
+  String(value ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 6)
+    .map((word) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
 
 const sanitizeAdmin = (admin) => ({
   id: admin._id,
@@ -182,14 +195,12 @@ router.get("/clients/next-code", requireAuth, requirePermission("clients", "add"
 
 router.get("/clients", requireAuth, requirePermission("clients", "view"), async (req, res, next) => {
   try {
-    const { search } = req.query;
     const filter = {};
-    if (search) {
-      filter.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { membershipCode: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-      ];
+    const terms = searchTerms(req.query.search);
+    if (terms.length) {
+      filter.$and = terms.map((re) => ({
+        $or: [{ name: re }, { membershipCode: re }, { email: re }],
+      }));
     }
     const clients = await Client.find(filter).sort({ createdAt: -1 });
     res.json(clients);
@@ -285,13 +296,46 @@ router.put(
   }
 );
 
+// Deleting a client that projects or invoices still point at would leave those
+// records without a client, so it is refused with the reason.
+router.delete("/clients/:id", requireAuth, requirePermission("clients", "delete"), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: "Client not found" });
+
+    const client = await Client.findById(id).select("name").lean();
+    if (!client) return res.status(404).json({ message: "Client not found" });
+
+    const [projects, invoices, contacts] = await Promise.all([
+      Project.countDocuments({ client: id }),
+      Invoice.countDocuments({ client: id }),
+      Contact.countDocuments({ $or: [{ clientId: id }, { clientId: { $in: [null, ""] }, company: client.name }] }),
+    ]);
+    const blockers = [
+      projects && `${projects} project${projects > 1 ? "s" : ""}`,
+      invoices && `${invoices} invoice${invoices > 1 ? "s" : ""}`,
+      contacts && `${contacts} contact${contacts > 1 ? "s" : ""}`,
+    ].filter(Boolean);
+    if (blockers.length) {
+      return res.status(409).json({
+        message: `"${client.name}" can't be deleted: it still has ${blockers.join(", ")}. Remove or move those first.`,
+      });
+    }
+
+    await Client.findByIdAndDelete(id);
+    res.json({ message: "Client deleted successfully" });
+  } catch (error) {
+    next(error);
+  }
+});
+
 /* ------------------------------------------------------------------ */
-/*  Client Contacts — Add / View / Edit                                */
+/*  Client Contacts — Add / View / Edit / Delete                       */
 /* ------------------------------------------------------------------ */
 
 router.get("/contacts", requireAuth, requirePermission("contacts", "view"), async (req, res, next) => {
   try {
-    const { clientId, search } = req.query;
+    const { clientId } = req.query;
     const filter = {};
     if (clientId) {
       // Contacts added from the admin portal used to store only the client's
@@ -306,11 +350,14 @@ router.get("/contacts", requireAuth, requirePermission("contacts", "view"), asyn
         ],
       }];
     }
-    if (search) {
-      filter.$or = [
-        { firstName: { $regex: search, $options: "i" } },
-        { lastName: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
+    // Every word must match somewhere, so "amit dey" finds first=Amit, last=Dey.
+    const terms = searchTerms(req.query.search);
+    if (terms.length) {
+      filter.$and = [
+        ...(filter.$and || []),
+        ...terms.map((re) => ({
+          $or: [{ firstName: re }, { lastName: re }, { email: re }, { company: re }, { phone: re }],
+        })),
       ];
     }
     const contacts = await Contact.find(filter).sort({ createdAt: -1 });
@@ -347,6 +394,28 @@ router.put("/contacts/:id", requireAuth, requirePermission("contacts", "edit"), 
     });
     if (!contact) return res.status(404).json({ message: "Contact not found" });
     res.json(contact);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete("/contacts/:id", requireAuth, requirePermission("contacts", "delete"), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: "Contact not found" });
+
+    const contact = await Contact.findById(id).select("firstName lastName").lean();
+    if (!contact) return res.status(404).json({ message: "Contact not found" });
+
+    const used = await Project.countDocuments({ $or: [{ clientContact: id }, { projectManager: id }] });
+    if (used) {
+      return res.status(409).json({
+        message: `This contact is used by ${used} project${used > 1 ? "s" : ""} and can't be deleted. Change the project's contact first.`,
+      });
+    }
+
+    await Contact.findByIdAndDelete(id);
+    res.json({ message: "Contact deleted successfully" });
   } catch (error) {
     next(error);
   }

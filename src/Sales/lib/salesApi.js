@@ -22,12 +22,14 @@ export const getNextClientCode = async () => (await salesApi.get("/clients/next-
 // payload may be FormData (to carry documents) or a plain object.
 export const createClient = async (payload) => (await salesApi.post("/clients", payload)).data;
 export const updateClient = async (id, payload) => (await salesApi.put(`/clients/${id}`, payload)).data;
+export const deleteClient = async (id) => (await salesApi.delete(`/clients/${id}`)).data;
 
 /* Contacts */
 export const getContacts = async (params = {}) => (await salesApi.get("/contacts", { params })).data;
 export const getContact = async (id) => (await salesApi.get(`/contacts/${id}`)).data;
 export const createContact = async (payload) => (await salesApi.post("/contacts", payload)).data;
 export const updateContact = async (id, payload) => (await salesApi.put(`/contacts/${id}`, payload)).data;
+export const deleteContact = async (id) => (await salesApi.delete(`/contacts/${id}`)).data;
 
 /* Projects */
 export const getProjects = async (params = {}) => (await salesApi.get("/projects", { params })).data;
