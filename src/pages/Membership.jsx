@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, IdCard, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import * as membershipApi from '../lib/membershipApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Membership() {
   const [memberships, setMemberships] = useState([]);
@@ -9,7 +10,7 @@ export default function Membership() {
   const [editingMembership, setEditingMembership] = useState(null);
   const [formData, setFormData] = useState({ name: '', status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('Membership.search', '', { session: true });
 
   useEffect(() => {
     fetchMemberships();
@@ -28,7 +29,7 @@ export default function Membership() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('Membership.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

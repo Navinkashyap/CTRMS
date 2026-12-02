@@ -3,6 +3,7 @@ import { Plus, Search, Pencil, Trash2, X, Eye, EyeOff, ArrowUpDown, ArrowUp, Arr
 import axios from 'axios';
 import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
 import { useRowSelection } from '../lib/useRowSelection';
+import { usePersistentState } from '../lib/usePersistentState';
 
 // Same endpoint the Vendor Manager portal uses to create vendors (VMSUser, role "Vendor").
 // Admin and VMS tokens share one JWT secret, so the admin token is accepted here.
@@ -39,13 +40,13 @@ const splitName = (full = '') => {
 export default function VendorUsers() {
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = usePersistentState('VendorUsers.search', '', { session: true });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('VendorUsers.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';

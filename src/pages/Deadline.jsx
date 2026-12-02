@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, Clock, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getDeadlines, createDeadline, updateDeadline, deleteDeadline } from '../lib/deadlineApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Deadline() {
   const [deadlines, setDeadlines] = useState([]);
@@ -8,7 +9,7 @@ export default function Deadline() {
   const [editingDeadline, setEditingDeadline] = useState(null);
   const [formData, setFormData] = useState({ name: '', rating: 1, status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('Deadline.search', '', { session: true });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function Deadline() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('Deadline.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, Trash2, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { usePersistentState } from '../lib/usePersistentState';
 
 // The Language and Mother Tongue masters are the same record (name, ISO/locale
 // codes, status) and are kept in sync by the API, so both pages render this one
@@ -11,7 +12,7 @@ export default function LanguageMaster({ api, labels }) {
   const [editingLanguage, setEditingLanguage] = useState(null);
   const [formData, setFormData] = useState({ name: '', iso639_1: '', twoLetterCode: '', threeLetterCode: '', localeCode: '', status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState(`${singular}Master.search`, '', { session: true });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export default function LanguageMaster({ api, labels }) {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState(`${singular}Master.sort`, { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, Wrench, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getTools, createTool, updateTool, deleteTool } from '../lib/toolApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Tools() {
   const [tools, setTools] = useState([]);
@@ -8,7 +9,7 @@ export default function Tools() {
   const [editingTool, setEditingTool] = useState(null);
   const [formData, setFormData] = useState({ name: '', parentTool: 'Root', status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('Tools.search', '', { session: true });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function Tools() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('Tools.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

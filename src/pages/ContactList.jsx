@@ -34,6 +34,7 @@ import {
 import { getContacts, deleteContact } from '../lib/contactApi';
 import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
 import { useRowSelection } from '../lib/useRowSelection';
+import { usePersistentState } from '../lib/usePersistentState';
 
 const initialContacts = [
   { id: 1, clientId: 'CL001', clientCode: 'CC001', firstName: 'Aham', lastName: 'Brahmasmi', phone: '+91 12346 57890', email: 'admin@example.com', company: 'ADK Fortune - Delhi', status: 'Inactive', dob: '1990-05-15', gender: 'Male', companyId: 'CP001', designation: 'Admin', country: 'India', region: 'North', city: 'Delhi', countryCode: 'IN', isoCode: 'IND' },
@@ -60,7 +61,7 @@ export default function ContactList() {
   const location = useLocation();
   const [contacts, setContacts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState(location.state?.clientName || '');
+  const [searchQuery, setSearchQuery] = usePersistentState('ContactList.search', location.state?.clientName || '', { session: true, override: Boolean(location.state?.clientName) });
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [activeMenuId, setActiveMenuId] = useState(null);
 
@@ -98,9 +99,9 @@ export default function ContactList() {
   };
 
   // Default visible columns as per normal view
-  const [visibleColumns, setVisibleColumns] = useState(['fullName', 'phone', 'email', 'designation', 'department']);
+  const [visibleColumns, setVisibleColumns] = usePersistentState('ContactList.columns', ['fullName', 'phone', 'email', 'designation', 'department']);
   const [tempVisibleColumns, setTempVisibleColumns] = useState(visibleColumns);
-  const [sortConfig, setSortConfig] = useState({ key: 'fullName', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('ContactList.sort', { key: 'fullName', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';

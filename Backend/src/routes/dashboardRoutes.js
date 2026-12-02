@@ -209,6 +209,162 @@ router.get("/", async (req, res) => {
   }
 });
 
+// Extra dashboard figures: status cards, per-currency revenue and the three
+// "table view" reports (projects per month, quarterly revenue, monthly sales).
+const CURRENCIES = ["INR", "USD", "EUR", "GBP"];
+const normCurrency = (c) => String(c || "INR").trim().toUpperCase() || "INR";
+const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const monthLabel = (d) => d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+const quarterOf = (d) => ({ year: d.getFullYear(), q: Math.floor(d.getMonth() / 3) + 1 });
+const emptyByCurrency = () => Object.fromEntries(CURRENCIES.map((c) => [c, 0]));
+
+router.get("/insights", async (_req, res) => {
+  try {
+    const now = new Date();
+    const COMPLETED = [
+      { status: { $regex: /^completed$/i } },
+      { projectStatus: { $regex: /^completed$/i } },
+    ];
+    const NOT_COMPLETED = {
+      $and: [
+        { status: { $not: { $regex: /^completed$/i } } },
+        { projectStatus: { $not: { $regex: /^completed$/i } } },
+      ],
+    };
+    const ISSUED = { status: { $not: { $regex: /^draft$/i } } };
+
+    // 12 month window, oldest first, ending with the current month
+    const months = [];
+    for (let i = 11; i >= 0; i -= 1) months.push(new Date(now.getFullYear(), now.getMonth() - i, 1));
+    const windowStart = months[0];
+    // 4 quarter window (current quarter + 3 before it)
+    const cur = quarterOf(now);
+    const quarters = [];
+    for (let i = 3; i >= 0; i -= 1) {
+      const idx = cur.year * 4 + (cur.q - 1) - i;
+      quarters.push({ year: Math.floor(idx / 4), q: (idx % 4) + 1 });
+    }
+    const quarterStart = new Date(quarters[0].year, (quarters[0].q - 1) * 3, 1);
+    const invoicesFrom = quarterStart < windowStart ? quarterStart : windowStart;
+
+    const [
+      inProgress,
+      completed,
+      poReceived,
+      pendingGroups,
+      completedProjects,
+      invoicedProjectIds,
+      revenueGroups,
+      projectsInWindow,
+      invoicesInWindow,
+    ] = await Promise.all([
+      Project.countDocuments({
+        $and: [
+          NOT_COMPLETED,
+          { $or: [{ status: { $regex: /^in progress$/i } }, { projectStatus: { $regex: /^in progress$/i } }] },
+        ],
+      }),
+      Project.countDocuments({ $or: COMPLETED }),
+      Project.countDocuments({ clientPO: { $exists: true, $nin: [null, ""] } }),
+      Invoice.aggregate([
+        { $match: { status: { $regex: /^(pending|overdue)$/i } } },
+        { $group: { _id: { $ifNull: ["$currency", "INR"] }, total: { $sum: "$totalAmount" }, count: { $sum: 1 } } },
+      ]),
+      Project.find({ $or: COMPLETED }).select("_id").lean(),
+      Invoice.distinct("project", { project: { $ne: null }, ...ISSUED }),
+      Invoice.aggregate([
+        { $match: ISSUED },
+        { $group: { _id: { $ifNull: ["$currency", "INR"] }, total: { $sum: "$totalAmount" } } },
+      ]),
+      Project.find({ $or: [{ createdAt: { $gte: windowStart } }, { dateOfDelivery: { $gte: windowStart } }, { updatedAt: { $gte: windowStart } }] })
+        .select("createdAt updatedAt dateOfDelivery status projectStatus")
+        .lean(),
+      Invoice.find({ invoiceDate: { $gte: invoicesFrom }, ...ISSUED }).select("invoiceDate totalAmount currency").lean(),
+    ]);
+
+    // Pending invoices: how many, and how much per currency
+    const pendingByCurrency = {};
+    let pendingCount = 0;
+    pendingGroups.forEach((g) => {
+      const c = normCurrency(g._id);
+      pendingByCurrency[c] = (pendingByCurrency[c] || 0) + g.total;
+      pendingCount += g.count;
+    });
+
+    // To be invoiced: completed projects that have no issued invoice yet
+    const invoiced = new Set(invoicedProjectIds.map(String));
+    const toBeInvoiced = completedProjects.filter((p) => !invoiced.has(String(p._id))).length;
+
+    // Revenue per currency (all time, issued invoices)
+    const revenue = emptyByCurrency();
+    const otherRevenue = {};
+    revenueGroups.forEach((g) => {
+      const c = normCurrency(g._id);
+      if (c in revenue) revenue[c] += g.total;
+      else otherRevenue[c] = (otherRevenue[c] || 0) + g.total;
+    });
+
+    // Projects per month: created, and completed (by delivery date, else last update)
+    const projectsPerMonth = months.map((m) => ({ month: monthKey(m), label: monthLabel(m), created: 0, completed: 0 }));
+    const monthIndex = new Map(projectsPerMonth.map((row, i) => [row.month, i]));
+    projectsInWindow.forEach((p) => {
+      const created = p.createdAt ? monthIndex.get(monthKey(new Date(p.createdAt))) : undefined;
+      if (created !== undefined) projectsPerMonth[created].created += 1;
+      const isDone = /^completed$/i.test(p.status || "") || /^completed$/i.test(p.projectStatus || "");
+      if (isDone) {
+        const doneAt = new Date(p.dateOfDelivery || p.updatedAt || p.createdAt);
+        const at = monthIndex.get(monthKey(doneAt));
+        if (at !== undefined) projectsPerMonth[at].completed += 1;
+      }
+    });
+
+    // Monthly sales (per currency) and the average month
+    const monthlySales = months.map((m) => ({ month: monthKey(m), label: monthLabel(m), ...emptyByCurrency() }));
+    const salesIndex = new Map(monthlySales.map((row, i) => [row.month, i]));
+    // Quarterly revenue (per currency) + invoice count
+    const quarterlyRevenue = quarters.map((q) => ({ key: `${q.year}-Q${q.q}`, label: `Q${q.q} ${q.year}`, ...emptyByCurrency(), invoices: 0 }));
+    const quarterIndex = new Map(quarterlyRevenue.map((row, i) => [row.key, i]));
+
+    invoicesInWindow.forEach((inv) => {
+      const c = normCurrency(inv.currency);
+      const d = new Date(inv.invoiceDate);
+      const amount = Number(inv.totalAmount) || 0;
+      const mi = salesIndex.get(monthKey(d));
+      if (mi !== undefined && c in monthlySales[mi]) monthlySales[mi][c] += amount;
+      const { year, q } = quarterOf(d);
+      const qi = quarterIndex.get(`${year}-Q${q}`);
+      if (qi !== undefined) {
+        if (c in quarterlyRevenue[qi]) quarterlyRevenue[qi][c] += amount;
+        quarterlyRevenue[qi].invoices += 1;
+      }
+    });
+    const salesTotal = emptyByCurrency();
+    monthlySales.forEach((row) => CURRENCIES.forEach((c) => (salesTotal[c] += row[c])));
+    const salesAverage = Object.fromEntries(CURRENCIES.map((c) => [c, salesTotal[c] / monthlySales.length]));
+
+    res.json({
+      success: true,
+      data: {
+        cards: {
+          inProgress,
+          completed,
+          poReceived,
+          pendingInvoices: { count: pendingCount, byCurrency: pendingByCurrency },
+          toBeInvoiced,
+          revenue: { ...revenue, other: otherRevenue },
+        },
+        currencies: CURRENCIES,
+        projectsPerMonth,
+        quarterlyRevenue,
+        monthlySales: { months: monthlySales, total: salesTotal, average: salesAverage },
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching dashboard insights:", error);
+    res.status(500).json({ success: false, message: "Error fetching dashboard insights" });
+  }
+});
+
 const getChartAggregation = async (Model, dateField, range, isSumAmount = false) => {
   const now = new Date();
   let startDate;

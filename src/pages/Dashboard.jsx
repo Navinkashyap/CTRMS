@@ -21,6 +21,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import { getDashboardData, getChartData } from "../lib/dashboardApi";
+import DashboardInsights from "../components/DashboardInsights";
 
 // Sparkline SVG Component for Stat Cards
 const Sparkline = ({ color, data }) => (
@@ -148,7 +149,7 @@ const Dashboard = () => {
     {
       label: "Total Revenue",
       value: `₹${(dashboardData.totalRevenue || 0).toLocaleString()}`,
-      subStats: { invoicesCount: dashboardData.invoicesCount, otherCurrency: dashboardData.otherCurrencyRevenue },
+      subStats: { invoicesCount: dashboardData.invoicesCount },
       ...(dateRange === "All Time"
         ? { trend: "All time", isUp: true }
         : { trend: `+₹${(inRange.revenue || 0).toLocaleString()} · ${rangeLabel}`, isUp: true }),
@@ -286,17 +287,15 @@ const Dashboard = () => {
                       <div className="w-1.5 h-1.5 rounded-full bg-purple-500"></div>
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{stat.subStats.invoicesCount} Invoices Generated</span>
                     </div>
-                    {Array.isArray(stat.subStats.otherCurrency) && stat.subStats.otherCurrency.length > 0 && (
-                      <span className="text-[10px] font-bold text-slate-500 tracking-wider">
-                        {stat.subStats.otherCurrency.map((c) => `${c.currency} ${Math.round(c.total).toLocaleString()}`).join(' · ')}
-                      </span>
-                    )}
                   </div>
                 )}
               </div>
             </div>
           ))}
         </div>
+
+        {/* Status cards, revenue per currency and report tables */}
+        <DashboardInsights />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Chart Section */}

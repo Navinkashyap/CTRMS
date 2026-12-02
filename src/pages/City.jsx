@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getCities, createCity, updateCity, deleteCity } from '../lib/cityApi';
 import { getStates } from '../lib/stateApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function City() {
   const [cities, setCities] = useState([]);
@@ -10,7 +11,7 @@ export default function City() {
   const [editingCity, setEditingCity] = useState(null);
   const [formData, setFormData] = useState({ name: '', shortName: '', district: 'South Andaman', status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('City.search', '', { session: true });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -34,7 +35,7 @@ export default function City() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('City.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

@@ -26,7 +26,7 @@ const COLUMNS = [
 ];
 
 const ClientList = () => {
-  const { items: clients, setItems: setClients, search, setSearch, loading, error } = useListSearch(getClients);
+  const { items: clients, setItems: setClients, search, setSearch, loading, error } = useListSearch(getClients, { storageKey: "clients" });
   const [visible, setVisible] = useVisibleColumns("sales.clients.columns", COLUMNS);
   const [actionError, setActionError] = useState("");
   const [deletingId, setDeletingId] = useState(null);

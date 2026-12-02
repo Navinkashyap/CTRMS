@@ -17,7 +17,7 @@ const COLUMNS = [
 ];
 
 const ContactList = () => {
-  const { items: contacts, setItems: setContacts, search, setSearch, loading, error } = useListSearch(getContacts);
+  const { items: contacts, setItems: setContacts, search, setSearch, loading, error } = useListSearch(getContacts, { storageKey: "contacts" });
   const [visible, setVisible] = useVisibleColumns("sales.contacts.columns", COLUMNS);
   const [actionError, setActionError] = useState("");
   const [deletingId, setDeletingId] = useState(null);

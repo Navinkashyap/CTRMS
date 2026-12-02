@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, UserCog, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getRoles, createRole, updateRole } from '../lib/roleApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function MangerRole() {
   const [roles, setRoles] = useState([]);
@@ -10,8 +11,8 @@ export default function MangerRole() {
   const [editingRole, setEditingRole] = useState(null);
   const [formData, setFormData] = useState({ roleName: '', abbreviation: '', level: '', status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortConfig, setSortConfig] = useState({ key: 'roleName', direction: 'asc' });
+  const [searchQuery, setSearchQuery] = usePersistentState('MangerRole.search', '', { session: true });
+  const [sortConfig, setSortConfig] = usePersistentState('MangerRole.sort', { key: 'roleName', direction: 'asc' });
 
   useEffect(() => {
     fetchRoles();

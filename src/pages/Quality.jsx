@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, Star, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getQualities, createQuality, updateQuality, deleteQuality } from '../lib/qualityApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Quality() {
   const [qualities, setQualities] = useState([]);
@@ -8,7 +9,7 @@ export default function Quality() {
   const [editingQuality, setEditingQuality] = useState(null);
   const [formData, setFormData] = useState({ type: '', rating: 1, status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('Quality.search', '', { session: true });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function Quality() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'type', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('Quality.sort', { key: 'type', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

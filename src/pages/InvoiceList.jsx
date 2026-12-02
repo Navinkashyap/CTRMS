@@ -13,16 +13,17 @@ import {
   ArrowDown
 } from 'lucide-react';
 import { getInvoices, deleteInvoice } from '../lib/invoiceApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function InvoiceList() {
   const navigate = useNavigate();
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = usePersistentState('InvoiceList.filters', {
     invoiceNo: '',
     vendor: '',
     status: 'Status',
-  });
+  }, { session: true });
 
   // Manual column widths (px), keyed by column id — lets users drag a column
   // border to resize it. Persisted so the layout survives a refresh.
@@ -100,7 +101,7 @@ export default function InvoiceList() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'invoiceNumber', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('InvoiceList.sort', { key: 'invoiceNumber', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';

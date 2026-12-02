@@ -23,6 +23,7 @@ import { getUsers, createUser, updateUser } from '../lib/userApi';
 import { getRoles } from '../lib/roleApi';
 import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
 import { useRowSelection } from '../lib/useRowSelection';
+import { usePersistentState } from '../lib/usePersistentState';
 
 const allColumns = [
   { id: 'id', label: 'User id' },
@@ -54,7 +55,7 @@ export default function UsersList() {
   const [previewUser, setPreviewUser] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showPreviewPassword, setShowPreviewPassword] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState(['name', 'email', 'role', 'mobile', 'status']);
+  const [visibleColumns, setVisibleColumns] = usePersistentState('UsersList.columns', ['name', 'email', 'role', 'mobile', 'status']);
   const [tempVisibleColumns, setTempVisibleColumns] = useState(visibleColumns);
 
   const [formData, setFormData] = useState({
@@ -66,15 +67,15 @@ export default function UsersList() {
     status: 'Active'
   });
 
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = usePersistentState('UsersList.filters', {
     name: '',
     email: '',
     role: 'All',
     mobile: '',
     status: 'All'
-  });
+  }, { session: true });
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('UsersList.sort', { key: 'name', direction: 'asc' });
 
   const showNotification = (msg) => {
     setNotification(msg);

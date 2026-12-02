@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, Zap, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getActions, createAction, updateAction } from '../lib/actionApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Action() {
   const [actions, setActions] = useState([]);
@@ -10,8 +11,8 @@ export default function Action() {
   const [editingAction, setEditingAction] = useState(null);
   const [formData, setFormData] = useState({ action: '', description: '', status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortConfig, setSortConfig] = useState({ key: 'action', direction: 'asc' });
+  const [searchQuery, setSearchQuery] = usePersistentState('Action.search', '', { session: true });
+  const [sortConfig, setSortConfig] = usePersistentState('Action.sort', { key: 'action', direction: 'asc' });
 
   useEffect(() => {
     fetchActions();

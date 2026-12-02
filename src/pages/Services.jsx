@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, Layers, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getServices, createService, updateService, deleteService } from '../lib/serviceApi';
 import { sortAlpha } from '../lib/sortOptions';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Services() {
   const [services, setServices] = useState([]);
@@ -9,7 +10,7 @@ export default function Services() {
   const [editingService, setEditingService] = useState(null);
   const [formData, setFormData] = useState({ name: '', shortName: '', parentService: 'Root', priority: 1, status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('Services.search', '', { session: true });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export default function Services() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('Services.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

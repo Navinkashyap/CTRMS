@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Layers, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getUnits, createUnit, updateUnit } from '../lib/unitApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Unit() {
   const [units, setUnits] = useState([]);
@@ -8,7 +9,7 @@ export default function Unit() {
   const [editingUnit, setEditingUnit] = useState(null);
   const [formData, setFormData] = useState({ name: '' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('Unit.search', '', { session: true });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function Unit() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('Unit.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

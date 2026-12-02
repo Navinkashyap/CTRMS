@@ -28,6 +28,7 @@ import { getClients } from '../lib/clientApi';
 import { getServices } from '../lib/serviceApi';
 import { isClientSameState } from '../lib/gst';
 import { sortAlpha } from '../lib/sortOptions';
+import { usePersistentState } from '../lib/usePersistentState';
 
 const OVERRIDE_ELIGIBLE_PROJECT_IDS = ['PT25260002'];
 
@@ -72,12 +73,12 @@ export default function ProjectsList() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('ProjectsList.search', '', { session: true });
   const [isSettingsModalOpen, setIsSettingsModalOpen] =
     useState(false);
   const [activeMenuId, setActiveMenuId] = useState(null);
 
-  const [visibleColumns, setVisibleColumns] = useState([
+  const [visibleColumns, setVisibleColumns] = usePersistentState('ProjectsList.columns', [
     'projectName',
     'client',
     'service',
@@ -162,7 +163,7 @@ export default function ProjectsList() {
     loadProjects();
   }, []);
 
-  const [sortConfig, setSortConfig] = useState({ key: 'projectName', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('ProjectsList.sort', { key: 'projectName', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, Tag, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import * as typeApi from '../lib/typeApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Typelist() {
   const [types, setTypes] = useState([]);
@@ -9,8 +10,8 @@ export default function Typelist() {
   const [editingType, setEditingType] = useState(null);
   const [formData, setFormData] = useState({ type: '', status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortConfig, setSortConfig] = useState({ key: 'type', direction: 'asc' });
+  const [searchQuery, setSearchQuery] = usePersistentState('Typelist.search', '', { session: true });
+  const [sortConfig, setSortConfig] = usePersistentState('Typelist.sort', { key: 'type', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';

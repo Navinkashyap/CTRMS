@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Download } from "lucide-react";
+import { cleanText, dataRows, headerLabel } from "../lib/tableUtils";
 
 // "Export CSV" for every list in the admin portal. It reads the table that is on
 // screen, so the file is exactly what the user sees: the current search, filters,
@@ -8,8 +9,7 @@ import { Download } from "lucide-react";
 // and index columns (#, S.No.) are left out. A table inside an element marked
 // data-no-export (e.g. the permission matrix) is ignored.
 
-const clean = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
-const cellText = (cell) => clean((cell.innerText || cell.textContent || "").replace(/\s*\n\s*/g, " · "));
+const cellText = (cell) => cleanText((cell.innerText || cell.textContent || "").replace(/\s*\n\s*/g, " · "));
 
 const pickTable = () => {
   const tables = [...document.querySelectorAll("main table")].filter((t) => !t.closest("[data-no-export]"));
@@ -25,12 +25,6 @@ const pickTable = () => {
   return best;
 };
 
-// Body rows that hold data (not the single wide "Loading… / No records" row).
-const dataRows = (table) =>
-  [...table.tBodies]
-    .flatMap((body) => [...body.rows])
-    .filter((row) => !(row.cells.length === 1 && row.cells[0].colSpan > 1));
-
 // Spreadsheet apps run cells that start with = + - @ as formulas. Neutralise those,
 // but leave phone numbers / amounts such as "+91 98765 43210" or "-120" alone.
 const safe = (value) => (/^[=+\-@\t\r]/.test(value) && !/^[+-]?[\d\s().,-]+$/.test(value) ? `'${value}` : value);
@@ -39,7 +33,7 @@ const quote = (value) => `"${safe(value).replace(/"/g, '""')}"`;
 const tableToCsv = (table) => {
   const headRow = table.tHead?.rows[table.tHead.rows.length - 1];
   if (!headRow) return null;
-  const headers = [...headRow.cells].map((th) => clean(th.textContent));
+  const headers = [...headRow.cells].map(headerLabel);
   const rows = dataRows(table).map((row) => [...row.cells].map(cellText));
 
   const keep = headers
@@ -53,7 +47,7 @@ const tableToCsv = (table) => {
 };
 
 const fileStem = () => {
-  const title = clean(document.querySelector("main h1")?.textContent) || "export";
+  const title = cleanText(document.querySelector("main h1")?.textContent) || "export";
   return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "export";
 };
 

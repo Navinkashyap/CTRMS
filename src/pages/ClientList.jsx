@@ -27,6 +27,7 @@ import {
 import { deleteClient, getClients } from '../lib/clientApi';
 import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
 import { useRowSelection } from '../lib/useRowSelection';
+import { usePersistentState } from '../lib/usePersistentState';
 
 const allColumns = [
   { id: 'domain', label: 'Domain' },
@@ -48,7 +49,7 @@ const DEFAULT_VISIBLE_COLUMNS = ['domain', 'status', 'membership', 'name', 'webs
 export default function ClientList() {
   const navigate = useNavigate();
   const [clients, setClients] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('ClientList.search', '', { session: true });
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [openActionId, setOpenActionId] = useState(null);
@@ -68,7 +69,7 @@ export default function ClientList() {
   });
   const [tempVisibleColumns, setTempVisibleColumns] = useState(visibleColumns);
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('ClientList.sort', { key: 'name', direction: 'asc' });
 
   // Manual column widths (px), keyed by column id — lets users drag a column
   // border to resize it. Persisted so the layout survives a refresh.

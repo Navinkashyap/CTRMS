@@ -3,6 +3,7 @@ import { Save, ShieldCheck, CheckSquare, Square, Search, Filter, Info, FileDown,
 import { getRoles } from '../lib/roleApi';
 import { getActions } from '../lib/actionApi';
 import { getRolePermissions, saveRoleActionPermissions } from '../lib/rolePermissionApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 // Icons for the known actions; any action added later from the Action page
 // falls back to a generic icon.
@@ -31,9 +32,9 @@ export default function RoleAction() {
     const [permissions, setPermissions] = useState({});
     const [isLoading, setIsLoading] = useState(true);
     const [notification, setNotification] = useState(null);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = usePersistentState('RoleAction.search', '', { session: true });
     const [isSaving, setIsSaving] = useState(false);
-    const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+    const [sortConfig, setSortConfig] = usePersistentState('RoleAction.sort', { key: 'name', direction: 'asc' });
 
     const showNotification = (msg) => {
         setNotification(msg);

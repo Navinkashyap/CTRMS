@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, Trash2, X, Search, Briefcase, ArrowUpDown, ArrowUp, ArrowDown, Save, Check } from 'lucide-react';
 import { getDesignations, createDesignation, updateDesignation, deleteDesignation } from '../lib/designationApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Designation() {
   const [designations, setDesignations] = useState([]);
@@ -8,7 +9,7 @@ export default function Designation() {
   const [editingDesignation, setEditingDesignation] = useState(null);
   const [formData, setFormData] = useState({ name: '', description: '', status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('Designation.search', '', { session: true });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -29,7 +30,7 @@ export default function Designation() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('Designation.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

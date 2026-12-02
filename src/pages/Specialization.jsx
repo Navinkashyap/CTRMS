@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, SquarePen, X, Search, Filter, MoreHorizontal, ChevronLeft, ChevronRight, Lightbulb, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { getSpecializations, createSpecialization, updateSpecialization, deleteSpecialization } from '../lib/specializationApi';
+import { usePersistentState } from '../lib/usePersistentState';
 
 export default function Specialization() {
   const [specializations, setSpecializations] = useState([]);
@@ -8,7 +9,7 @@ export default function Specialization() {
   const [editingSpecialization, setEditingSpecialization] = useState(null);
   const [formData, setFormData] = useState({ name: '', parent: 'Root', status: 'Active' });
   const [notification, setNotification] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('Specialization.search', '', { session: true });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function Specialization() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('Specialization.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     setSortConfig((prev) => {

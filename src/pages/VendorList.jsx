@@ -16,6 +16,7 @@ import {
 import { getVendors, createVendor, updateVendor, deleteVendor } from '../lib/vendorApi';
 import { EmailBar, SelectAllTh, SelectTd } from '../components/EmailSelect';
 import { useRowSelection } from '../lib/useRowSelection';
+import { usePersistentState } from '../lib/usePersistentState';
 
 // Initial data placeholder removed - fetching from API instead
 
@@ -57,14 +58,14 @@ export default function VendorList() {
     }
   };
 
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = usePersistentState('VendorList.filters', {
     code: '',
     name: '',
     email: '',
     country: '',
     motherTongue: '',
     ptft: ''
-  });
+  }, { session: true });
 
   const handleFilterChange = (field, value) => {
     setFilters(prev => ({ ...prev, [field]: value }));
@@ -81,7 +82,7 @@ export default function VendorList() {
     }
   };
 
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [sortConfig, setSortConfig] = usePersistentState('VendorList.sort', { key: 'name', direction: 'asc' });
 
   const requestSort = (key) => {
     let direction = 'asc';
