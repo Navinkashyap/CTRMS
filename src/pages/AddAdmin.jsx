@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { User, Phone, Mail, Lock, Plus, ShieldCheck, SquarePen, Trash2, MoreHorizontal, Globe } from 'lucide-react'
+import { User, Phone, Mail, Lock, Eye, EyeOff, Plus, ShieldCheck, SquarePen, Trash2, MoreHorizontal, Globe } from 'lucide-react'
 import { getAdmins, createAdmin, updateAdmin, deleteAdmin } from '../lib/adminApi'
 import { getCurrentUser } from '../lib/authApi'
 
@@ -13,6 +13,7 @@ export default function AddAdmin() {
 
     const [notification, setNotification] = useState(null);
     const [editingAdmin, setEditingAdmin] = useState(null);
+    const [showPassword, setShowPassword] = useState(false);
     const currentUserId = getCurrentUser()?.id;
 
     const showNotification = (msg) => {
@@ -58,6 +59,7 @@ export default function AddAdmin() {
                 showNotification(`Admin ${created.name} added successfully!`);
             }
             setFormData(emptyForm);
+            setShowPassword(false);
         } catch (error) {
             console.error('Error saving admin:', error);
             showNotification(error.response?.data?.message || 'Failed to save admin.');
@@ -68,6 +70,7 @@ export default function AddAdmin() {
 
     const handleEdit = (admin) => {
         setEditingAdmin(admin);
+        setShowPassword(false);
         setFormData({ name: admin.name || '', phone: admin.phone || '', email: admin.email || '', password: '' });
     };
 
@@ -166,12 +169,21 @@ export default function AddAdmin() {
                                         <div className="relative">
                                             <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-600 group-focus-within:text-blue-500 transition-colors" />
                                             <input
-                                                required={!editingAdmin} minLength={6} type="password" name="password"
+                                                required={!editingAdmin} minLength={6} type={showPassword ? 'text' : 'password'} name="password"
                                                 value={formData.password} onChange={handleChange}
                                                 autoComplete="new-password"
                                                 placeholder={editingAdmin ? 'Leave blank to keep current' : 'Min 6 characters'}
-                                                className="w-full pl-12 pr-5 py-4 bg-slate-50 border border-transparent rounded-2xl focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none text-[15px] font-bold"
+                                                className="w-full pl-12 pr-12 py-4 bg-slate-50 border border-transparent rounded-2xl focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none text-[15px] font-bold [&::-ms-reveal]:hidden [&::-ms-clear]:hidden"
                                             />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowPassword(prev => !prev)}
+                                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                                title={showPassword ? 'Hide password' : 'Show password'}
+                                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition-colors p-1"
+                                            >
+                                                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                                            </button>
                                         </div>
                                     </div>
                                 </div>
@@ -183,7 +195,7 @@ export default function AddAdmin() {
                                 {editingAdmin && (
                                     <button
                                         type="button"
-                                        onClick={() => { setEditingAdmin(null); setFormData(emptyForm); }}
+                                        onClick={() => { setEditingAdmin(null); setShowPassword(false); setFormData(emptyForm); }}
                                         className="w-full py-2 text-xs font-bold text-slate-600 hover:text-slate-600 transition-colors"
                                     >
                                         Cancel Edit
@@ -247,8 +259,8 @@ export default function AddAdmin() {
                                                 </td>
                                                 <td className="px-6 py-5">
                                                     <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide border ${admin.status === 'Active'
-                                                            ? 'bg-emerald-50 text-emerald-600 border-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.05)]'
-                                                            : 'bg-slate-50 text-slate-500 border-slate-200'
+                                                        ? 'bg-emerald-50 text-emerald-600 border-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.05)]'
+                                                        : 'bg-slate-50 text-slate-500 border-slate-200'
                                                         }`}>
                                                         <span className={`w-1.5 h-1.5 rounded-full ${admin.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'} animate-pulse`} />
                                                         {admin.status}
@@ -263,12 +275,12 @@ export default function AddAdmin() {
                                                             <SquarePen className="w-4 h-4" />
                                                         </button>
                                                         {String(admin._id) !== String(currentUserId) && (
-                                                        <button
-                                                            onClick={() => handleDelete(admin)}
-                                                            className="w-9 h-9 inline-flex items-center justify-center rounded-xl text-slate-600 hover:text-red-500 hover:bg-white hover:shadow-sm active:scale-90 transition-all outline-none border border-transparent hover:border-red-100"
-                                                        >
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
+                                                            <button
+                                                                onClick={() => handleDelete(admin)}
+                                                                className="w-9 h-9 inline-flex items-center justify-center rounded-xl text-slate-600 hover:text-red-500 hover:bg-white hover:shadow-sm active:scale-90 transition-all outline-none border border-transparent hover:border-red-100"
+                                                            >
+                                                                <Trash2 className="w-4 h-4" />
+                                                            </button>
                                                         )}
                                                     </div>
                                                 </td>

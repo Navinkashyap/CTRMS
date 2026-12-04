@@ -13,359 +13,19 @@ import {
 import { createClient, getClients, getNextMembershipCode, updateClient } from '../lib/clientApi';
 import { getTypes } from '../lib/typeApi';
 import { getMemberships } from '../lib/membershipApi';
-import { getCountries } from '../lib/countryApi';
-import { getStates } from '../lib/stateApi';
-import { getCities } from '../lib/cityApi';
 import { countryCodes } from '../lib/countryCodes';
-
-// Comprehensive Country, State, City master data
-const COUNTRY_DATA = [
-  {
-    name: 'India',
-    code: '+91',
-    currency: 'INR',
-    states: [
-      {
-        name: 'Andhra Pradesh',
-        cities: ['Visakhapatnam', 'Vijayawada', 'Guntur', 'Nellore', 'Kurnool', 'Tirupati'],
-      },
-      {
-        name: 'Assam',
-        cities: ['Guwahati', 'Silchar', 'Dibrugarh', 'Jorhat', 'Nagaon', 'Tinsukia'],
-      },
-      {
-        name: 'Bihar',
-        cities: ['Patna', 'Gaya', 'Bhagalpur', 'Muzaffarpur', 'Purnia', 'Darbhanga'],
-      },
-      {
-        name: 'Delhi',
-        cities: ['New Delhi', 'North Delhi', 'South Delhi', 'East Delhi', 'West Delhi', 'Central Delhi'],
-      },
-      {
-        name: 'Gujarat',
-        cities: ['Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar', 'Gandhinagar', 'Jamnagar'],
-      },
-      {
-        name: 'Haryana',
-        cities: ['Gurugram', 'Faridabad', 'Panipat', 'Ambala', 'Karnal', 'Hisar', 'Rohtak'],
-      },
-      {
-        name: 'Karnataka',
-        cities: ['Bengaluru', 'Mysuru', 'Hubballi', 'Mangaluru', 'Belagavi', 'Davanagere', 'Ballari'],
-      },
-      {
-        name: 'Kerala',
-        cities: ['Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Kollam', 'Thrissur', 'Kannur'],
-      },
-      {
-        name: 'Madhya Pradesh',
-        cities: ['Bhopal', 'Indore', 'Jabalpur', 'Gwalior', 'Ujjain', 'Sagar'],
-      },
-      {
-        name: 'Maharashtra',
-        cities: ['Mumbai', 'Pune', 'Nagpur', 'Thane', 'Nashik', 'Aurangabad', 'Navi Mumbai', 'Solapur'],
-      },
-      {
-        name: 'Odisha',
-        cities: ['Bhubaneswar', 'Cuttack', 'Rourkela', 'Berhampur', 'Sambalpur', 'Puri'],
-      },
-      {
-        name: 'Punjab',
-        cities: ['Ludhiana', 'Amritsar', 'Jalandhar', 'Patiala', 'Bathinda', 'Mohali'],
-      },
-      {
-        name: 'Rajasthan',
-        cities: ['Jaipur', 'Jodhpur', 'Kota', 'Bikaner', 'Ajmer', 'Udaipur', 'Bhilwara'],
-      },
-      {
-        name: 'Tamil Nadu',
-        cities: ['Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem', 'Tirunelveli', 'Erode'],
-      },
-      {
-        name: 'Telangana',
-        cities: ['Hyderabad', 'Warangal', 'Nizamabad', 'Karimnagar', 'Ramagundam', 'Khammam'],
-      },
-      {
-        name: 'Uttar Pradesh',
-        cities: ['Lucknow', 'Kanpur', 'Noida', 'Greater Noida', 'Ghaziabad', 'Agra', 'Varanasi', 'Prayagraj'],
-      },
-      {
-        name: 'Uttarakhand',
-        cities: ['Dehradun', 'Haridwar', 'Roorkee', 'Haldwani', 'Rudrapur', 'Rishikesh'],
-      },
-      {
-        name: 'West Bengal',
-        cities: ['Kolkata', 'Howrah', 'Durgapur', 'Asansol', 'Siliguri', 'Bardhaman'],
-      },
-    ],
-  },
-  {
-    name: 'United States',
-    code: '+1',
-    currency: 'USD',
-    states: [
-      {
-        name: 'California',
-        cities: ['Los Angeles', 'San Francisco', 'San Diego', 'San Jose', 'Sacramento', 'Fresno', 'Oakland'],
-      },
-      {
-        name: 'New York',
-        cities: ['New York City', 'Buffalo', 'Rochester', 'Yonkers', 'Syracuse', 'Albany'],
-      },
-      {
-        name: 'Texas',
-        cities: ['Houston', 'San Antonio', 'Dallas', 'Austin', 'Fort Worth', 'El Paso', 'Arlington'],
-      },
-      {
-        name: 'Florida',
-        cities: ['Miami', 'Orlando', 'Tampa', 'Jacksonville', 'St. Petersburg', 'Hialeah'],
-      },
-      {
-        name: 'Illinois',
-        cities: ['Chicago', 'Aurora', 'Naperville', 'Joliet', 'Rockford', 'Springfield'],
-      },
-      {
-        name: 'Washington',
-        cities: ['Seattle', 'Spokane', 'Tacoma', 'Vancouver', 'Bellevue', 'Kent'],
-      },
-      {
-        name: 'Massachusetts',
-        cities: ['Boston', 'Worcester', 'Springfield', 'Cambridge', 'Lowell', 'Brockton'],
-      },
-    ],
-  },
-  {
-    name: 'United Kingdom',
-    code: '+44',
-    currency: 'GBP',
-    states: [
-      {
-        name: 'England',
-        cities: ['London', 'Manchester', 'Birmingham', 'Leeds', 'Liverpool', 'Bristol', 'Sheffield'],
-      },
-      {
-        name: 'Scotland',
-        cities: ['Edinburgh', 'Glasgow', 'Aberdeen', 'Dundee', 'Inverness', 'Stirling'],
-      },
-      {
-        name: 'Wales',
-        cities: ['Cardiff', 'Swansea', 'Newport', 'Wrexham', 'Bangor', 'St Asaph'],
-      },
-      {
-        name: 'Northern Ireland',
-        cities: ['Belfast', 'Derry', 'Lisburn', 'Newry', 'Armagh'],
-      },
-    ],
-  },
-  {
-    name: 'Canada',
-    code: '+1',
-    currency: 'USD',
-    states: [
-      {
-        name: 'Ontario',
-        cities: ['Toronto', 'Ottawa', 'Mississauga', 'Brampton', 'Hamilton', 'London'],
-      },
-      {
-        name: 'Quebec',
-        cities: ['Montreal', 'Quebec City', 'Laval', 'Gatineau', 'Longueuil'],
-      },
-      {
-        name: 'British Columbia',
-        cities: ['Vancouver', 'Victoria', 'Surrey', 'Burnaby', 'Richmond', 'Kelowna'],
-      },
-      {
-        name: 'Alberta',
-        cities: ['Calgary', 'Edmonton', 'Red Deer', 'Lethbridge', 'St. Albert'],
-      },
-    ],
-  },
-  {
-    name: 'Australia',
-    code: '+61',
-    currency: 'USD',
-    states: [
-      {
-        name: 'New South Wales',
-        cities: ['Sydney', 'Newcastle', 'Central Coast', 'Wollongong', 'Maitland'],
-      },
-      {
-        name: 'Victoria',
-        cities: ['Melbourne', 'Geelong', 'Ballarat', 'Bendigo', 'Shepparton'],
-      },
-      {
-        name: 'Queensland',
-        cities: ['Brisbane', 'Gold Coast', 'Sunshine Coast', 'Townsville', 'Cairns'],
-      },
-      {
-        name: 'Western Australia',
-        cities: ['Perth', 'Bunbury', 'Geraldton', 'Kalgoorlie', 'Albany'],
-      },
-    ],
-  },
-  {
-    name: 'United Arab Emirates',
-    code: '+971',
-    currency: 'USD',
-    states: [
-      {
-        name: 'Dubai',
-        cities: ['Dubai City', 'Deira', 'Jumeirah', 'Downtown Dubai', 'Bur Dubai'],
-      },
-      {
-        name: 'Abu Dhabi',
-        cities: ['Abu Dhabi City', 'Al Ain', 'Al Dhafra', 'Madinat Zayed'],
-      },
-      {
-        name: 'Sharjah',
-        cities: ['Sharjah City', 'Khor Fakkan', 'Kalba', 'Al Dhaid'],
-      },
-    ],
-  },
-  {
-    name: 'Germany',
-    code: '+49',
-    currency: 'EUR',
-    states: [
-      {
-        name: 'Bavaria',
-        cities: ['Munich', 'Nuremberg', 'Augsburg', 'Regensburg', 'Ingolstadt'],
-      },
-      {
-        name: 'Berlin',
-        cities: ['Berlin', 'Spandau', 'Pankow', 'Mitte', 'Charlottenburg'],
-      },
-      {
-        name: 'North Rhine-Westphalia',
-        cities: ['Cologne', 'Dusseldorf', 'Dortmund', 'Essen', 'Bonn'],
-      },
-    ],
-  },
-  {
-    name: 'France',
-    code: '+33',
-    currency: 'EUR',
-    states: [
-      {
-        name: 'Ile-de-France',
-        cities: ['Paris', 'Boulogne-Billancourt', 'Saint-Denis', 'Argenteuil', 'Montreuil'],
-      },
-      {
-        name: 'Auvergne-Rhone-Alpes',
-        cities: ['Lyon', 'Saint-Etienne', 'Grenoble', 'Villeurbanne', 'Clermont-Ferrand'],
-      },
-      {
-        name: 'Provence-Alpes-Cote d\'Azur',
-        cities: ['Marseille', 'Nice', 'Toulon', 'Aix-en-Provence', 'Avignon'],
-      },
-    ],
-  },
-  {
-    name: 'Singapore',
-    code: '+65',
-    currency: 'USD',
-    states: [
-      {
-        name: 'Central Region',
-        cities: ['Downtown Core', 'Marina Bay', 'Orchard', 'Bukit Merah', 'Toa Payoh'],
-      },
-    ],
-  },
-  {
-    name: 'Japan',
-    code: '+81',
-    currency: 'USD',
-    states: [
-      {
-        name: 'Kanto',
-        cities: ['Tokyo', 'Yokohama', 'Kawasaki', 'Saitama', 'Chiba'],
-      },
-      {
-        name: 'Kansai',
-        cities: ['Osaka', 'Kyoto', 'Kobe', 'Sakai', 'Nara'],
-      },
-    ],
-  },
-  {
-    name: 'China',
-    code: '+86',
-    currency: 'USD',
-    states: [
-      {
-        name: 'Guangdong',
-        cities: ['Guangzhou', 'Shenzhen', 'Dongguan', 'Foshan', 'Zhongshan'],
-      },
-      {
-        name: 'Shanghai',
-        cities: ['Shanghai', 'Pudong', 'Minhang', 'Baoshan'],
-      },
-      {
-        name: 'Beijing',
-        cities: ['Beijing', 'Chaoyang', 'Haidian', 'Fengtai'],
-      },
-    ],
-  },
-  {
-    name: 'Brazil',
-    code: '+55',
-    currency: 'USD',
-    states: [
-      {
-        name: 'Sao Paulo',
-        cities: ['Sao Paulo', 'Guarulhos', 'Campinas', 'Sao Bernardo do Campo'],
-      },
-      {
-        name: 'Rio de Janeiro',
-        cities: ['Rio de Janeiro', 'Sao Goncalo', 'Duque de Caxias', 'Nova Iguacu'],
-      },
-    ],
-  },
-  {
-    name: 'South Africa',
-    code: '+27',
-    currency: 'USD',
-    states: [
-      {
-        name: 'Gauteng',
-        cities: ['Johannesburg', 'Pretoria', 'Soweto', 'Sandton'],
-      },
-      {
-        name: 'Western Cape',
-        cities: ['Cape Town', 'Stellenbosch', 'George', 'Paarl'],
-      },
-    ],
-  },
-  {
-    name: 'Saudi Arabia',
-    code: '+966',
-    currency: 'USD',
-    states: [
-      {
-        name: 'Riyadh',
-        cities: ['Riyadh', 'Al Kharj', 'Diriyah'],
-      },
-      {
-        name: 'Makkah',
-        cities: ['Jeddah', 'Mecca', 'Taif'],
-      },
-    ],
-  },
-  {
-    name: 'Netherlands',
-    code: '+31',
-    currency: 'EUR',
-    states: [
-      {
-        name: 'North Holland',
-        cities: ['Amsterdam', 'Haarlem', 'Zaanstad', 'Haarlemmermeer'],
-      },
-      {
-        name: 'South Holland',
-        cities: ['Rotterdam', 'The Hague', 'Leiden', 'Delft'],
-      },
-    ],
-  },
-];
+import TypeSelectionDropdown from '../components/TypeSelectionDropdown';
+import {
+  COUNTRY_DATA,
+  findCountry,
+  getCitiesForState,
+  getDefaultCity,
+  getDefaultState,
+  getDefaultZip,
+  getStatesForCountry,
+  getZipsForCity,
+  resolveLocationDefaults,
+} from '../lib/locationData';
 
 const DEFAULT_MEMBERSHIPS = [
   'CITLOB',
@@ -400,7 +60,7 @@ const getInitialFormData = () => ({
   country: 'India',
   state: 'Delhi',
   city: 'New Delhi',
-  zip: '',
+  zip: getDefaultZip('New Delhi', 'India', 'Delhi'),
   currency: 'INR',
   gstIn: '',
   vat: '',
@@ -419,16 +79,20 @@ const normalizeClientForForm = (client) => {
     phone = phone.replace(matched.code, '').trim();
   }
 
+  const resolvedLocation = resolveLocationDefaults({
+    country: client?.country || 'India',
+    state: client?.state,
+    city: client?.city,
+    zip: client?.zip || client?.zipCode,
+  });
+
   return {
     ...getInitialFormData(),
     ...client,
     countryCode,
     phone: phone.replace(/\D/g, ''),
     membership: Array.isArray(client?.membership) ? client.membership : client?.membership ? [client.membership] : [],
-    country: client?.country || 'India',
-    state: client?.state || 'Delhi',
-    city: client?.city || 'New Delhi',
-    zip: client?.zip || '',
+    ...resolvedLocation,
     registrationDate: client?.registrationDate
       ? new Date(client.registrationDate).toISOString().split('T')[0]
       : getInitialFormData().registrationDate,
@@ -661,27 +325,28 @@ export default function AddClient() {
     }));
   };
 
-  // Country -> State -> City cascading logic
-  const availableStates = useMemo(() => {
-    const selectedCountryObj = COUNTRY_DATA.find(
-      (c) => c.name.toLowerCase() === (formData.country || '').toLowerCase()
-    );
-    return selectedCountryObj ? selectedCountryObj.states : [];
-  }, [formData.country]);
+  // Country -> State -> City -> ZIP cascading logic
+  const availableStates = useMemo(
+    () => getStatesForCountry(formData.country),
+    [formData.country]
+  );
 
-  const availableCities = useMemo(() => {
-    const stateObj = availableStates.find(
-      (s) => s.name.toLowerCase() === (formData.state || '').toLowerCase()
-    );
-    return stateObj ? stateObj.cities : [];
-  }, [availableStates, formData.state]);
+  const availableCities = useMemo(
+    () => getCitiesForState(formData.country, formData.state),
+    [formData.country, formData.state]
+  );
+
+  const availableZips = useMemo(
+    () => getZipsForCity(formData.city, formData.country, formData.state),
+    [formData.city, formData.country, formData.state]
+  );
 
   const handleCountryChange = (e) => {
     const newCountry = e.target.value;
-    const countryObj = COUNTRY_DATA.find((c) => c.name === newCountry);
-    const newStates = countryObj ? countryObj.states : [];
-    const firstState = newStates[0]?.name || '';
-    const firstCity = newStates[0]?.cities[0] || '';
+    const countryObj = findCountry(newCountry);
+    const firstState = getDefaultState(newCountry);
+    const firstCity = getDefaultCity(newCountry, firstState);
+    const firstZip = getDefaultZip(firstCity, newCountry, firstState);
     const newCurrency = countryObj?.currency || 'USD';
 
     setFormData((prev) => ({
@@ -689,24 +354,33 @@ export default function AddClient() {
       country: newCountry,
       state: firstState,
       city: firstCity,
+      zip: firstZip,
       currency: newCountry === 'India' ? 'INR' : prev.currency || newCurrency,
     }));
   };
 
   const handleStateChange = (e) => {
     const newState = e.target.value;
-    const stateObj = availableStates.find((s) => s.name === newState);
-    const firstCity = stateObj ? stateObj.cities[0] || '' : '';
+    const firstCity = getDefaultCity(formData.country, newState);
+    const firstZip = getDefaultZip(firstCity, formData.country, newState);
 
     setFormData((prev) => ({
       ...prev,
       state: newState,
       city: firstCity,
+      zip: firstZip,
     }));
   };
 
   const handleCityChange = (e) => {
-    updateField('city', e.target.value);
+    const newCity = e.target.value;
+    const firstZip = getDefaultZip(newCity, formData.country, formData.state);
+
+    setFormData((prev) => ({
+      ...prev,
+      city: newCity,
+      zip: firstZip,
+    }));
   };
 
   // Drag and drop file handling
@@ -1129,6 +803,9 @@ export default function AddClient() {
                           {s.name}
                         </option>
                       ))}
+                      {formData.state && !availableStates.some((s) => s.name === formData.state) && (
+                        <option value={formData.state}>{formData.state}</option>
+                      )}
                     </SelectField>
                   </FormField>
 
@@ -1141,17 +818,20 @@ export default function AddClient() {
                           {cityName}
                         </option>
                       ))}
+                      {formData.city && !availableCities.includes(formData.city) && (
+                        <option value={formData.city}>{formData.city}</option>
+                      )}
                     </SelectField>
                   </FormField>
 
                   {/* 4. ZIP Code */}
                   <FormField label="ZIP Code">
-                    <input
-                      type="text"
-                      className={inputClass}
-                      placeholder="ZIP Code"
+                    <TypeSelectionDropdown
                       value={formData.zip || ''}
-                      onChange={(e) => updateField('zip', e.target.value)}
+                      onChange={(val) => updateField('zip', val)}
+                      options={availableZips}
+                      placeholder="Type or select ZIP code"
+                      inputClassName={inputClass}
                     />
                   </FormField>
                 </div>

@@ -9,6 +9,21 @@ import {
 import { createContact, getClients, getContact, getDepartments, updateContact } from "../lib/salesApi";
 import { getDesignations } from "../../lib/designationApi";
 import { countryCodes } from "../../lib/countryCodes";
+import TypeSelectionDropdown from "../../components/TypeSelectionDropdown";
+import { resolveDepartmentForDesignation } from "../../lib/designationUtils";
+import {
+  COUNTRY_DATA,
+  findCityName,
+  findCountry,
+  findState,
+  getCitiesForState,
+  getDefaultCity,
+  getDefaultState,
+  getDefaultZip,
+  getStatesForCountry,
+  getZipsForCity,
+  resolveLocationDefaults,
+} from "../../lib/locationData";
 
 const byNameAsc = (a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" });
 
@@ -27,6 +42,11 @@ const emptyContact = {
   department: "",
   status: "Active",
   dob: "",
+  address: "",
+  country: "",
+  state: "",
+  city: "",
+  zip: "",
   remark: "",
 };
 
@@ -179,11 +199,30 @@ const ContactForm = () => {
       if (paramClientId && clientsData?.length) {
         const found = clientsData.find((c) => c._id === paramClientId);
         if (found) {
+          const resolved = found.country
+            ? resolveLocationDefaults({
+                country: found.country,
+                state: found.state,
+                city: found.city,
+                zip: found.zip || found.zipCode,
+              })
+            : {
+                country: "",
+                state: found.state || "",
+                city: found.city || "",
+                zip: found.zip || found.zipCode || "",
+              };
+
           setForm((prev) => ({
             ...prev,
             clientId: found._id,
             company: found.name,
             clientCode: found.membershipCode || "",
+            address: found.address || prev.address || "",
+            country: resolved.country,
+            state: resolved.state,
+            city: resolved.city,
+            zip: resolved.zip,
           }));
         }
       }
@@ -204,6 +243,11 @@ const ContactForm = () => {
         setForm({
           ...emptyContact,
           ...contact,
+          address: contact.address || contact.fullAddress || "",
+          country: contact.country || "",
+          state: contact.state || contact.region || "",
+          city: contact.city || "",
+          zip: contact.zip || contact.zipCode || "",
           countryCode,
           phone: phone.replace(/\D/g, ""),
         });
@@ -214,17 +258,139 @@ const ContactForm = () => {
   const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   const updateField = (field, val) => setForm((prev) => ({ ...prev, [field]: val }));
 
+  const handleDesignationChange = (value) => {
+    setForm((prev) => {
+      const pmDepartment = resolveDepartmentForDesignation(value, departments);
+      if (!pmDepartment) {
+        return { ...prev, designation: value };
+      }
+      return {
+        ...prev,
+        designation: value,
+        department: pmDepartment,
+      };
+    });
+  };
+
   const sortedClients = useMemo(() => [...clients].sort(byNameAsc), [clients]);
 
   const handleClientChange = (e) => {
     const clientId = e.target.value;
     const client = clients.find((c) => c._id === clientId);
+    const resolved = client?.country
+      ? resolveLocationDefaults({
+          country: client.country,
+          state: client.state,
+          city: client.city,
+          zip: client.zip || client.zipCode,
+        })
+      : {
+          country: "",
+          state: client?.state || "",
+          city: client?.city || "",
+          zip: client?.zip || client?.zipCode || "",
+        };
+
     setForm((prev) => ({
       ...prev,
       clientId,
       company: client?.name || "",
       clientCode: client?.membershipCode || "",
+      address: client?.address || prev.address || "",
+      country: resolved.country,
+      state: resolved.state,
+      city: resolved.city,
+      zip: resolved.zip,
     }));
+  };
+
+  const countryOptions = useMemo(() => COUNTRY_DATA.map((c) => c.name), []);
+
+  const availableStates = useMemo(
+    () => getStatesForCountry(form.country),
+    [form.country]
+  );
+
+  const stateOptions = useMemo(
+    () => availableStates.map((s) => s.name),
+    [availableStates]
+  );
+
+  const cityOptions = useMemo(
+    () => getCitiesForState(form.country, form.state),
+    [form.country, form.state]
+  );
+
+  const zipOptions = useMemo(
+    () => getZipsForCity(form.city, form.country, form.state),
+    [form.city, form.country, form.state]
+  );
+
+  const handleCountryChange = (val) => {
+    const matched = findCountry(val);
+    if (matched) {
+      const state = getDefaultState(matched.name);
+      const city = getDefaultCity(matched.name, state);
+      const zip = getDefaultZip(city, matched.name, state);
+      setForm((prev) => ({
+        ...prev,
+        country: matched.name,
+        state,
+        city,
+        zip,
+      }));
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      country: val,
+      state: "",
+      city: "",
+      zip: "",
+    }));
+  };
+
+  const handleStateChange = (val) => {
+    const matched = findState(form.country, val);
+    if (matched) {
+      const city = getDefaultCity(form.country, matched.name);
+      const zip = getDefaultZip(city, form.country, matched.name);
+      setForm((prev) => ({
+        ...prev,
+        state: matched.name,
+        city,
+        zip,
+      }));
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      state: val,
+      city: "",
+      zip: "",
+    }));
+  };
+
+  const handleCityChange = (val) => {
+    const matchedCity = findCityName(val, form.country, form.state);
+    if (matchedCity) {
+      const zip = getDefaultZip(matchedCity, form.country, form.state);
+      setForm((prev) => ({
+        ...prev,
+        city: matchedCity,
+        zip,
+      }));
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      city: val,
+      zip: "",
+    }));
+  };
+
+  const handleZipChange = (val) => {
+    updateField("zip", val);
   };
 
   const handleSubmit = async (e) => {
@@ -236,6 +402,9 @@ const ContactForm = () => {
       const payload = {
         ...form,
         phone: form.phone ? `${form.countryCode} ${form.phone}`.trim() : "",
+        fullAddress: form.address,
+        zipCode: form.zip,
+        region: form.state,
       };
       if (isEdit) {
         await updateContact(id, payload);
@@ -441,7 +610,7 @@ const ContactForm = () => {
                 {designations.length > 0 ? (
                   <SelectField
                     value={form.designation}
-                    onChange={(e) => updateField("designation", e.target.value)}
+                    onChange={(e) => handleDesignationChange(e.target.value)}
                   >
                     <option value="">Select designation</option>
                     {designations.map((d) => (
@@ -460,7 +629,7 @@ const ContactForm = () => {
                     className={inputClass}
                     placeholder="e.g. Software Developer"
                     value={form.designation}
-                    onChange={handleChange}
+                    onChange={(e) => handleDesignationChange(e.target.value)}
                   />
                 )}
               </FormField>
@@ -478,6 +647,9 @@ const ContactForm = () => {
                         {d.name}
                       </option>
                     ))}
+                    {form.department && !departments.some((d) => d.name === form.department) && (
+                      <option value={form.department}>{form.department}</option>
+                    )}
                   </SelectField>
                 ) : (
                   <input
@@ -506,9 +678,66 @@ const ContactForm = () => {
 
           <hr className="border-slate-100" />
 
+          {/* Section 4: Location Details */}
+          <div>
+            <h3 className="text-base font-bold text-slate-900 mb-4">
+              Location Details
+            </h3>
+            <div className="space-y-4">
+              <FormField label="Full Address">
+                <textarea
+                  name="address"
+                  rows={2}
+                  className={`${inputClass} min-h-[70px] resize-y`}
+                  placeholder="Enter full address"
+                  value={form.address}
+                  onChange={handleChange}
+                />
+              </FormField>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <FormField label="Country">
+                  <TypeSelectionDropdown
+                    value={form.country}
+                    onChange={handleCountryChange}
+                    options={countryOptions}
+                    placeholder="Type or select country"
+                  />
+                </FormField>
 
-          {/* Section 4: Additional Information */}
+                <FormField label="State">
+                  <TypeSelectionDropdown
+                    value={form.state}
+                    onChange={handleStateChange}
+                    options={stateOptions}
+                    placeholder="Type or select state"
+                  />
+                </FormField>
+
+                <FormField label="City">
+                  <TypeSelectionDropdown
+                    value={form.city}
+                    onChange={handleCityChange}
+                    options={cityOptions}
+                    placeholder="Type or select city"
+                  />
+                </FormField>
+
+                <FormField label="ZIP Code">
+                  <TypeSelectionDropdown
+                    value={form.zip}
+                    onChange={handleZipChange}
+                    options={zipOptions}
+                    placeholder="Type or select ZIP code"
+                  />
+                </FormField>
+              </div>
+            </div>
+          </div>
+
+          <hr className="border-slate-100" />
+
+          {/* Section 5: Additional Information */}
           <div>
             <h3 className="text-base font-bold text-slate-900 mb-4">
               Additional Information

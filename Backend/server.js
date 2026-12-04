@@ -55,7 +55,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = Number(process.env.PORT) || 5000;
+const PORT = Number(process.env.PORT) || 5001;
 const MONGODB_URI = process.env.MONGODB_URI;
 
 // CORS is open to every origin. `origin: true` reflects the request's Origin
