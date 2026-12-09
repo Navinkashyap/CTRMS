@@ -57,6 +57,8 @@ export const getCountries = async () => (await salesApi.get("/masters/countries"
 export const getStates = async () => (await salesApi.get("/masters/states")).data;
 export const getCities = async () => (await salesApi.get("/masters/cities")).data;
 export const getDepartments = async () => (await salesApi.get("/masters/departments")).data;
+export const getLocationZips = async (params) =>
+  (await salesApi.get("/locations/zips", { params })).data?.zips || [];
 
 /* Sales Manager accounts (admin only) */
 export const getSalesUsers = async () => (await salesApi.get("/users")).data;

@@ -34,6 +34,11 @@ const vendorSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    accountType: {
+      type: String,
+      enum: ["Freelancer", "Company", ""],
+      default: "",
+    },
     panNumber: {
       type: String,
       trim: true,
@@ -95,6 +100,11 @@ const vendorSchema = new mongoose.Schema(
       default: "",
     },
     teamsId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    chatId: {
       type: String,
       trim: true,
       default: "",

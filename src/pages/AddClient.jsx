@@ -13,19 +13,38 @@ import {
 import { createClient, getClients, getNextMembershipCode, updateClient } from '../lib/clientApi';
 import { getTypes } from '../lib/typeApi';
 import { getMemberships } from '../lib/membershipApi';
+import { getCountries } from '../lib/countryApi';
+import { getStates } from '../lib/stateApi';
+import { getCities } from '../lib/cityApi';
 import { countryCodes } from '../lib/countryCodes';
 import TypeSelectionDropdown from '../components/TypeSelectionDropdown';
 import {
-  COUNTRY_DATA,
   findCountry,
-  getCitiesForState,
-  getDefaultCity,
-  getDefaultState,
+  getDefaultMasterLocation,
   getDefaultZip,
-  getStatesForCountry,
+  getMasterCountryNames,
   getZipsForCity,
-  resolveLocationDefaults,
 } from '../lib/locationData';
+
+const isActive = (item) => item?.status !== 'Inactive';
+const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+const withCurrent = (options, current) =>
+  current && !options.some((o) => sameText(o, current)) ? [current, ...options] : options;
+
+const uniqueActiveNames = (items = []) => {
+  const seen = new Set();
+  const result = [];
+  for (const item of items) {
+    if (!isActive(item)) continue;
+    const name = String(item?.name || '').trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(name);
+  }
+  return result.sort((a, b) => a.localeCompare(b));
+};
 
 const DEFAULT_MEMBERSHIPS = [
   'CITLOB',
@@ -57,10 +76,10 @@ const getInitialFormData = () => ({
   phone: '',
   countryCode: '+91',
   address: '',
-  country: 'India',
-  state: 'Delhi',
-  city: 'New Delhi',
-  zip: getDefaultZip('New Delhi', 'India', 'Delhi'),
+  country: '',
+  state: '',
+  city: '',
+  zip: '',
   currency: 'INR',
   gstIn: '',
   vat: '',
@@ -79,12 +98,10 @@ const normalizeClientForForm = (client) => {
     phone = phone.replace(matched.code, '').trim();
   }
 
-  const resolvedLocation = resolveLocationDefaults({
-    country: client?.country || 'India',
-    state: client?.state,
-    city: client?.city,
-    zip: client?.zip || client?.zipCode,
-  });
+  const country = (client?.country || '').trim();
+  const state = (client?.state || '').trim();
+  const city = (client?.city || '').trim();
+  const zip = (client?.zip || client?.zipCode || '').trim() || getDefaultZip(city, country, state);
 
   return {
     ...getInitialFormData(),
@@ -92,7 +109,10 @@ const normalizeClientForForm = (client) => {
     countryCode,
     phone: phone.replace(/\D/g, ''),
     membership: Array.isArray(client?.membership) ? client.membership : client?.membership ? [client.membership] : [],
-    ...resolvedLocation,
+    country,
+    state,
+    city,
+    zip,
     registrationDate: client?.registrationDate
       ? new Date(client.registrationDate).toISOString().split('T')[0]
       : getInitialFormData().registrationDate,
@@ -244,6 +264,7 @@ export default function AddClient() {
   const navigate = useNavigate();
   const location = useLocation();
   const editingClient = location.state?.client;
+  const returnTo = location.state?.returnTo;
   const isEditMode = Boolean(editingClient?._id);
 
   const [formData, setFormData] = useState(getInitialFormData);
@@ -260,27 +281,43 @@ export default function AddClient() {
   const [domains, setDomains] = useState([]);
   const [memberships, setMemberships] = useState([]);
   const [existingClients, setExistingClients] = useState([]);
+  const [locationMasters, setLocationMasters] = useState({
+    countries: [],
+    states: [],
+    cities: [],
+  });
 
   useEffect(() => {
     const loadOptions = async () => {
       try {
-        const [typesData, membershipsData, clientsData] = await Promise.all([
+        const [typesData, membershipsData, clientsData, countriesData, statesData, citiesData] = await Promise.all([
           getTypes().catch(() => []),
           getMemberships().catch(() => []),
           getClients().catch(() => []),
+          getCountries().catch(() => []),
+          getStates().catch(() => []),
+          getCities().catch(() => []),
         ]);
 
         const activeTypes = Array.isArray(typesData) ? typesData.filter((t) => t.status === 'Active') : [];
         const activeMemberships = Array.isArray(membershipsData) ? membershipsData.filter((m) => m.status === 'Active') : [];
+        const activeLocations = {
+          countries: (Array.isArray(countriesData) ? countriesData : []).filter(isActive),
+          states: (Array.isArray(statesData) ? statesData : []).filter(isActive),
+          cities: (Array.isArray(citiesData) ? citiesData : []).filter(isActive),
+        };
 
         setDomains(activeTypes);
         setMemberships(activeMemberships);
         setExistingClients(Array.isArray(clientsData) ? clientsData : []);
+        setLocationMasters(activeLocations);
 
         if (!isEditMode) {
+          const defaultLoc = getDefaultMasterLocation(activeLocations);
           setFormData((prev) => ({
             ...prev,
             domain: activeTypes.find((t) => t.type === 'Gaming Company')?.type || activeTypes[0]?.type || 'Gaming Company',
+            ...(prev.country ? {} : defaultLoc),
           }));
         }
       } catch (error) {
@@ -325,15 +362,20 @@ export default function AddClient() {
     }));
   };
 
-  // Country -> State -> City -> ZIP cascading logic
+  // Country, State, City mapped directly from Admin masters (Country.jsx, State.jsx, City.jsx)
+  const countryOptions = useMemo(
+    () => withCurrent(getMasterCountryNames(locationMasters.countries), formData.country),
+    [locationMasters.countries, formData.country]
+  );
+
   const availableStates = useMemo(
-    () => getStatesForCountry(formData.country),
-    [formData.country]
+    () => withCurrent(uniqueActiveNames(locationMasters.states), formData.state),
+    [locationMasters.states, formData.state]
   );
 
   const availableCities = useMemo(
-    () => getCitiesForState(formData.country, formData.state),
-    [formData.country, formData.state]
+    () => withCurrent(uniqueActiveNames(locationMasters.cities), formData.city),
+    [locationMasters.cities, formData.city]
   );
 
   const availableZips = useMemo(
@@ -344,31 +386,21 @@ export default function AddClient() {
   const handleCountryChange = (e) => {
     const newCountry = e.target.value;
     const countryObj = findCountry(newCountry);
-    const firstState = getDefaultState(newCountry);
-    const firstCity = getDefaultCity(newCountry, firstState);
-    const firstZip = getDefaultZip(firstCity, newCountry, firstState);
     const newCurrency = countryObj?.currency || 'USD';
 
     setFormData((prev) => ({
       ...prev,
       country: newCountry,
-      state: firstState,
-      city: firstCity,
-      zip: firstZip,
-      currency: newCountry === 'India' ? 'INR' : prev.currency || newCurrency,
+      currency: sameText(newCountry, 'India') ? 'INR' : prev.currency || newCurrency,
     }));
   };
 
   const handleStateChange = (e) => {
     const newState = e.target.value;
-    const firstCity = getDefaultCity(formData.country, newState);
-    const firstZip = getDefaultZip(firstCity, formData.country, newState);
 
     setFormData((prev) => ({
       ...prev,
       state: newState,
-      city: firstCity,
-      zip: firstZip,
     }));
   };
 
@@ -496,14 +528,26 @@ export default function AddClient() {
         }
       });
 
+      let createdClient = null;
       if (isEditMode) {
         await updateClient(editingClient._id, formDataToSend);
       } else {
-        await createClient(formDataToSend);
+        createdClient = await createClient(formDataToSend);
       }
 
       setSuccessMessage(isEditMode ? 'Client updated successfully.' : 'Client created successfully.');
-      setTimeout(() => navigate('/clients'), 700);
+      setTimeout(() => {
+        if (returnTo) {
+          navigate(returnTo, {
+            state: {
+              restoreProjectDraft: true,
+              ...(createdClient ? { createdClient, createdClientId: createdClient._id } : {}),
+            },
+          });
+        } else {
+          navigate('/clients');
+        }
+      }, 500);
     } catch (error) {
       const apiErrors = error.response?.data?.errors;
       setErrorMessage(
@@ -563,7 +607,7 @@ export default function AddClient() {
         <div className="flex items-center gap-4">
           <button
             type="button"
-            onClick={() => navigate('/clients')}
+            onClick={() => navigate(returnTo || '/clients', returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
             className="w-10 h-10 flex items-center justify-center rounded-2xl bg-white border border-slate-200/80 text-slate-600 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/50 shadow-xs transition-all shrink-0"
             title="Go back"
           >
@@ -786,42 +830,56 @@ export default function AddClient() {
                   <FormField label="Country">
                     <SelectField value={formData.country} onChange={handleCountryChange}>
                       <option value="" disabled>Select Country</option>
-                      {COUNTRY_DATA.map((c) => (
-                        <option key={c.name} value={c.name}>
-                          {c.name}
+                      {countryOptions.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
                         </option>
                       ))}
                     </SelectField>
                   </FormField>
 
-                  {/* 2. State Dropdown (populated based on Country) */}
+                  {/* 2. State Dropdown (populated based on Country); free text when no list exists */}
                   <FormField label="State">
-                    <SelectField value={formData.state} onChange={handleStateChange}>
-                      <option value="" disabled>Select State</option>
-                      {availableStates.map((s) => (
-                        <option key={s.name} value={s.name}>
-                          {s.name}
-                        </option>
-                      ))}
-                      {formData.state && !availableStates.some((s) => s.name === formData.state) && (
-                        <option value={formData.state}>{formData.state}</option>
-                      )}
-                    </SelectField>
+                    {availableStates.length > 0 ? (
+                      <SelectField value={formData.state} onChange={handleStateChange}>
+                        <option value="" disabled>Select State</option>
+                        {availableStates.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </SelectField>
+                    ) : (
+                      <input
+                        type="text"
+                        className={inputClass}
+                        placeholder="State"
+                        value={formData.state}
+                        onChange={(e) => updateField('state', e.target.value)}
+                      />
+                    )}
                   </FormField>
 
-                  {/* 3. City Dropdown (populated based on State) */}
+                  {/* 3. City Dropdown (populated based on State); free text when no list exists */}
                   <FormField label="City">
-                    <SelectField value={formData.city} onChange={handleCityChange}>
-                      <option value="" disabled>Select City</option>
-                      {availableCities.map((cityName) => (
-                        <option key={cityName} value={cityName}>
-                          {cityName}
-                        </option>
-                      ))}
-                      {formData.city && !availableCities.includes(formData.city) && (
-                        <option value={formData.city}>{formData.city}</option>
-                      )}
-                    </SelectField>
+                    {availableCities.length > 0 ? (
+                      <SelectField value={formData.city} onChange={handleCityChange}>
+                        <option value="" disabled>Select City</option>
+                        {availableCities.map((cityName) => (
+                          <option key={cityName} value={cityName}>
+                            {cityName}
+                          </option>
+                        ))}
+                      </SelectField>
+                    ) : (
+                      <input
+                        type="text"
+                        className={inputClass}
+                        placeholder="City"
+                        value={formData.city}
+                        onChange={(e) => updateField('city', e.target.value)}
+                      />
+                    )}
                   </FormField>
 
                   {/* 4. ZIP Code */}
@@ -1043,7 +1101,7 @@ export default function AddClient() {
             <div className="pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row gap-3 justify-end">
               <button
                 type="button"
-                onClick={() => navigate('/clients')}
+                onClick={() => navigate(returnTo || '/clients', returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
                 className="px-6 py-2.5 bg-white border border-slate-200/90 text-slate-700 hover:border-slate-300 hover:bg-slate-50 rounded-xl text-sm font-bold transition-all shadow-xs"
               >
                 Cancel

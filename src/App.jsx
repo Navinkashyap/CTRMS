@@ -52,6 +52,7 @@ import SalesClientForm from "./Sales/pages/ClientForm";
 import SalesViewClient from "./Sales/pages/ViewClient";
 import SalesContactList from "./Sales/pages/ContactList";
 import SalesContactForm from "./Sales/pages/ContactForm";
+import SalesViewContact from "./Sales/pages/ViewContact";
 import SalesProjectsList from "./Sales/pages/ProjectsList";
 import SalesProjectForm from "./Sales/pages/createsalesproject";
 import SalesProjectView from "./Sales/pages/SalesProjectView";
@@ -193,6 +194,7 @@ const App = () => {
             <Route index element={<SalesContactList />} />
             <Route path="add" element={<SalesContactForm />} />
             <Route path="edit/:id" element={<SalesContactForm />} />
+            <Route path="view/:id" element={<SalesViewContact />} />
           </Route>
           <Route path="projects">
             <Route index element={<SalesProjectsList />} />

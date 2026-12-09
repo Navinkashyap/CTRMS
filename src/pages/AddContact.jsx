@@ -10,22 +10,38 @@ import { getDepartments } from '../lib/departmentApi';
 import { getDesignations } from '../lib/designationApi';
 import { createContact, updateContact } from '../lib/contactApi';
 import { getClients } from '../lib/clientApi';
+import { getCountries } from '../lib/countryApi';
+import { getStates } from '../lib/stateApi';
+import { getCities } from '../lib/cityApi';
 import { countryCodes } from '../lib/countryCodes';
 import TypeSelectionDropdown from '../components/TypeSelectionDropdown';
 import { resolveDepartmentForDesignation } from '../lib/designationUtils';
 import {
-  COUNTRY_DATA,
-  findCityName,
-  findCountry,
-  findState,
-  getCitiesForState,
-  getDefaultCity,
-  getDefaultState,
   getDefaultZip,
-  getStatesForCountry,
+  getMasterCountryNames,
   getZipsForCity,
-  resolveLocationDefaults,
+  resolveLocationFromMasters,
 } from '../lib/locationData';
+
+const isActive = (item) => item?.status !== 'Inactive';
+const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+const withCurrent = (options, current) =>
+  current && !options.some((o) => sameText(o, current)) ? [current, ...options] : options;
+
+const uniqueActiveNames = (items = []) => {
+  const seen = new Set();
+  const result = [];
+  for (const item of items) {
+    if (!isActive(item)) continue;
+    const name = String(item?.name || '').trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(name);
+  }
+  return result.sort((a, b) => a.localeCompare(b));
+};
 
 const byNameAsc = (a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' });
 
@@ -177,12 +193,20 @@ export default function AddContact() {
   const navigate = useNavigate();
   const location = useLocation();
   const editingContact = location.state?.contact;
+  const returnTo = location.state?.returnTo;
+  const prefillClientId = location.state?.clientId || '';
+  const prefillClientName = location.state?.clientName || '';
   const isEditMode = Boolean(editingContact);
 
   const [formData, setFormData] = useState(emptyContact);
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [clients, setClients] = useState([]);
+  const [locationMasters, setLocationMasters] = useState({
+    countries: [],
+    states: [],
+    cities: [],
+  });
 
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -191,14 +215,59 @@ export default function AddContact() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [depsData, clientsData, desigsData] = await Promise.all([
+        const [depsData, clientsData, desigsData, countriesData, statesData, citiesData] = await Promise.all([
           getDepartments().catch(() => []),
           getClients().catch(() => []),
           getDesignations().catch(() => []),
+          getCountries().catch(() => []),
+          getStates().catch(() => []),
+          getCities().catch(() => []),
         ]);
         setDepartments(depsData || []);
         setClients(clientsData || []);
         setDesignations(desigsData || []);
+        const activeMasters = {
+          countries: (Array.isArray(countriesData) ? countriesData : []).filter(isActive),
+          states: (Array.isArray(statesData) ? statesData : []).filter(isActive),
+          cities: (Array.isArray(citiesData) ? citiesData : []).filter(isActive),
+        };
+        setLocationMasters(activeMasters);
+
+        if (!isEditMode && (prefillClientId || prefillClientName) && clientsData?.length) {
+          const matchedClient = clientsData.find(
+            (c) => (prefillClientId && c._id === prefillClientId) || (prefillClientName && c.name === prefillClientName)
+          );
+          if (matchedClient) {
+            const resolved = matchedClient.country
+              ? resolveLocationFromMasters(
+                  {
+                    country: matchedClient.country,
+                    state: matchedClient.state,
+                    city: matchedClient.city,
+                    zip: matchedClient.zip || matchedClient.zipCode,
+                  },
+                  activeMasters
+                )
+              : {
+                  country: '',
+                  state: matchedClient.state || '',
+                  city: matchedClient.city || '',
+                  zip: matchedClient.zip || matchedClient.zipCode || '',
+                };
+
+            setFormData((prev) => ({
+              ...prev,
+              company: matchedClient.name,
+              clientId: matchedClient._id || '',
+              clientCode: matchedClient.membershipCode || '',
+              address: matchedClient.address || prev.address || '',
+              country: resolved.country,
+              state: resolved.state,
+              city: resolved.city,
+              zip: resolved.zip,
+            }));
+          }
+        }
       } catch (err) {
         console.error('Failed to fetch data', err);
       }
@@ -225,7 +294,7 @@ export default function AddContact() {
         phone: phone.replace(/\D/g, ''),
       });
     }
-  }, [editingContact, isEditMode]);
+  }, [editingContact, isEditMode, prefillClientId, prefillClientName]);
 
   const updateField = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -251,12 +320,15 @@ export default function AddContact() {
     const selectedName = e.target.value;
     const client = clients.find((c) => c.name === selectedName);
     const resolved = client?.country
-      ? resolveLocationDefaults({
-          country: client.country,
-          state: client.state,
-          city: client.city,
-          zip: client.zip || client.zipCode,
-        })
+      ? resolveLocationFromMasters(
+          {
+            country: client.country,
+            state: client.state,
+            city: client.city,
+            zip: client.zip || client.zipCode,
+          },
+          locationMasters
+        )
       : {
           country: '',
           state: client?.state || '',
@@ -277,25 +349,36 @@ export default function AddContact() {
     }));
   };
 
-  // Cascading Location options
-  const countryOptions = useMemo(() => COUNTRY_DATA.map((c) => c.name), []);
+  // Country, State, City mapped directly from Admin masters (Country.jsx, State.jsx, City.jsx)
+  const masterCountryNames = useMemo(
+    () => getMasterCountryNames(locationMasters.countries),
+    [locationMasters.countries]
+  );
 
-  const availableStates = useMemo(
-    () => getStatesForCountry(formData.country),
-    [formData.country]
+  const countryOptions = useMemo(
+    () => withCurrent(masterCountryNames, formData.country),
+    [masterCountryNames, formData.country]
+  );
+
+  const masterStateNames = useMemo(
+    () => uniqueActiveNames(locationMasters.states),
+    [locationMasters.states]
   );
 
   const stateOptions = useMemo(
-    () => availableStates.map((s) => s.name),
-    [availableStates]
+    () => withCurrent(masterStateNames, formData.state),
+    [masterStateNames, formData.state]
   );
 
-  const availableCities = useMemo(
-    () => getCitiesForState(formData.country, formData.state),
-    [formData.country, formData.state]
+  const masterCityNames = useMemo(
+    () => uniqueActiveNames(locationMasters.cities),
+    [locationMasters.cities]
   );
 
-  const cityOptions = useMemo(() => availableCities, [availableCities]);
+  const cityOptions = useMemo(
+    () => withCurrent(masterCityNames, formData.city),
+    [masterCityNames, formData.city]
+  );
 
   const zipOptions = useMemo(
     () => getZipsForCity(formData.city, formData.country, formData.state),
@@ -303,54 +386,23 @@ export default function AddContact() {
   );
 
   const handleCountryChange = (val) => {
-    const matched = findCountry(val);
-    if (matched) {
-      const state = getDefaultState(matched.name);
-      const city = getDefaultCity(matched.name, state);
-      const zip = getDefaultZip(city, matched.name, state);
-      setFormData((prev) => ({
-        ...prev,
-        country: matched.name,
-        state,
-        city,
-        zip,
-      }));
-      return;
-    }
-
+    const matched = masterCountryNames.find((name) => sameText(name, val));
     setFormData((prev) => ({
       ...prev,
-      country: val,
-      state: '',
-      city: '',
-      zip: '',
+      country: matched || val,
     }));
   };
 
   const handleStateChange = (val) => {
-    const matched = findState(formData.country, val);
-    if (matched) {
-      const city = getDefaultCity(formData.country, matched.name);
-      const zip = getDefaultZip(city, formData.country, matched.name);
-      setFormData((prev) => ({
-        ...prev,
-        state: matched.name,
-        city,
-        zip,
-      }));
-      return;
-    }
-
+    const matched = masterStateNames.find((name) => sameText(name, val));
     setFormData((prev) => ({
       ...prev,
-      state: val,
-      city: '',
-      zip: '',
+      state: matched || val,
     }));
   };
 
   const handleCityChange = (val) => {
-    const matchedCity = findCityName(val, formData.country, formData.state);
+    const matchedCity = masterCityNames.find((name) => sameText(name, val));
     if (matchedCity) {
       const zip = getDefaultZip(matchedCity, formData.country, formData.state);
       setFormData((prev) => ({
@@ -387,16 +439,26 @@ export default function AddContact() {
         region: formData.state,
       };
 
+      let createdContact = null;
       if (isEditMode) {
         await updateContact(editingContact._id, payload);
         setSuccessMessage('Contact updated successfully!');
       } else {
-        await createContact(payload);
+        createdContact = await createContact(payload);
         setSuccessMessage('Contact added successfully!');
       }
       setTimeout(() => {
-        navigate('/contacts');
-      }, 700);
+        if (returnTo) {
+          navigate(returnTo, {
+            state: {
+              restoreProjectDraft: true,
+              ...(createdContact ? { createdContact, createdContactId: createdContact._id } : {}),
+            },
+          });
+        } else {
+          navigate('/contacts');
+        }
+      }, 500);
     } catch (err) {
       console.error('Error saving contact:', err);
       setErrorMessage(err.response?.data?.message || 'Failed to save contact. Please try again.');
@@ -411,7 +473,7 @@ export default function AddContact() {
       <div className="flex items-center gap-4">
         <button
           type="button"
-          onClick={() => navigate('/contacts')}
+          onClick={() => navigate(returnTo || '/contacts', returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
           className="w-10 h-10 flex items-center justify-center rounded-2xl bg-white border border-slate-200/80 text-slate-600 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/50 shadow-xs transition-all shrink-0"
           title="Go back"
         >
@@ -733,7 +795,7 @@ export default function AddContact() {
           <div className="pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row gap-3 justify-end">
             <button
               type="button"
-              onClick={() => navigate('/contacts')}
+              onClick={() => navigate(returnTo || '/contacts', returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
               className="px-6 py-2.5 bg-white border border-slate-200/90 text-slate-700 hover:border-slate-300 hover:bg-slate-50 rounded-xl text-sm font-bold transition-all shadow-xs"
             >
               Cancel

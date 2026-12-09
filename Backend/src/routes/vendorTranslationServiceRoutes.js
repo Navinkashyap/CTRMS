@@ -96,7 +96,7 @@ router.get("/:vendorCode", async (req, res, next) => {
 // Update selected services & language pairs (Services & Languages tab)
 router.put("/:vendorCode/services", async (req, res, next) => {
   try {
-    const { selectedServices, languagePairs = [] } = req.body;
+    const { selectedServices, languagePairs = [], approvedByManager = false } = req.body;
 
     const existing = await VendorTranslationService.findOne({ vendorCode: req.params.vendorCode });
     const existingById = new Map(
@@ -104,14 +104,17 @@ router.put("/:vendorCode/services", async (req, res, next) => {
     );
 
     // Carry the Vendor Manager's decision over to pairs that were not changed.
+    // New or modified pairs created directly by the Vendor Manager are saved as
+    // Approved immediately instead of entering "Pending review".
+    const defaultChangedStatus = approvedByManager ? "Approved" : "Pending";
     const mergedPairs = languagePairs.map((pair) => {
       const previous = pair._id ? existingById.get(String(pair._id)) : null;
       const unchanged = previous && rateSignature(previous) === rateSignature(pair);
       return {
         ...pair,
-        status: unchanged ? previous.status : "Pending",
+        status: unchanged ? previous.status : defaultChangedStatus,
         statusRemark: unchanged ? previous.statusRemark : "",
-        reviewedAt: unchanged ? previous.reviewedAt : undefined,
+        reviewedAt: unchanged ? previous.reviewedAt : (approvedByManager ? new Date() : undefined),
       };
     });
 

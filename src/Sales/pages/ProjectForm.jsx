@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { createProject, getClients, getContacts } from "../lib/salesApi";
+
+const SALES_PROJECT_DRAFT_KEY = "sales_project_simple_draft";
+
+const getTodayDate = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
 
 const byNameAsc = (a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" });
 const byFirstNameAsc = (a, b) =>
@@ -10,45 +20,126 @@ const byFirstNameAsc = (a, b) =>
     { sensitivity: "base" }
   );
 
-const emptyProject = {
+const createEmptyProject = (clientId = "") => ({
   projectName: "",
-  client: "",
+  client: clientId,
   clientContact: "",
   jobType: "",
   priority: "Medium",
-  startDate: "",
+  startDate: getTodayDate(),
   deadline: "",
   amount: "",
   description: "",
-};
+});
 
 const ProjectForm = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [clients, setClients] = useState([]);
   const [contacts, setContacts] = useState([]);
-  const [form, setForm] = useState({ ...emptyProject, client: searchParams.get("clientId") || "" });
+  const [form, setForm] = useState(() => {
+    const initial = createEmptyProject(searchParams.get("clientId") || "");
+    const shouldRestore =
+      location.state?.restoreProjectDraft ||
+      location.state?.createdClientId ||
+      location.state?.createdContactId;
+
+    if (shouldRestore) {
+      try {
+        const raw = sessionStorage.getItem(SALES_PROJECT_DRAFT_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          Object.assign(initial, parsed);
+        }
+      } catch {
+        // ignore invalid draft JSON
+      } finally {
+        sessionStorage.removeItem(SALES_PROJECT_DRAFT_KEY);
+      }
+    } else {
+      sessionStorage.removeItem(SALES_PROJECT_DRAFT_KEY);
+    }
+
+    if (location.state?.createdClientId) {
+      initial.client = location.state.createdClientId;
+      initial.clientContact = "";
+    }
+    if (location.state?.createdContact) {
+      const contact = location.state.createdContact;
+      initial.clientContact = contact._id || location.state.createdContactId || "";
+      if (contact.clientId) initial.client = contact.clientId;
+    } else if (location.state?.createdContactId) {
+      initial.clientContact = location.state.createdContactId;
+    }
+    if (!initial.startDate) initial.startDate = getTodayDate();
+    return initial;
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getClients().then(setClients).catch(() => {});
-  }, []);
+    getClients()
+      .then((list) => {
+        const next = Array.isArray(list) ? list : [];
+        const createdClient = location.state?.createdClient;
+        if (createdClient?._id && !next.some((c) => c._id === createdClient._id)) {
+          next.push(createdClient);
+        }
+        setClients(next);
+      })
+      .catch(() => {});
+  }, [location.state?.createdClient]);
 
   useEffect(() => {
     if (!form.client) {
       setContacts([]);
       return;
     }
-    getContacts({ clientId: form.client }).then(setContacts).catch(() => {});
-  }, [form.client]);
+    getContacts({ clientId: form.client })
+      .then((list) => {
+        const next = Array.isArray(list) ? list : [];
+        const createdContact = location.state?.createdContact;
+        if (
+          createdContact?._id &&
+          (!createdContact.clientId || createdContact.clientId === form.client) &&
+          !next.some((c) => c._id === createdContact._id)
+        ) {
+          next.push(createdContact);
+        }
+        setContacts(next);
+      })
+      .catch(() => {});
+  }, [form.client, location.state?.createdContact]);
 
   const sortedClients = useMemo(() => [...clients].sort((a, b) => byNameAsc(b, a)), [clients]);
   const sortedContacts = useMemo(() => [...contacts].sort((a, b) => byFirstNameAsc(b, a)), [contacts]);
 
+  const navigateToQuickCreate = (targetPath) => {
+    try {
+      sessionStorage.setItem(SALES_PROJECT_DRAFT_KEY, JSON.stringify(form));
+    } catch {
+      // ignore storage quota errors
+    }
+    navigate(targetPath, {
+      state: { returnTo: `${location.pathname}${location.search}` },
+    });
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (name === "client" && value === "__add_client__") {
+      navigateToQuickCreate("/sales/clients/add");
+      return;
+    }
+    if (name === "clientContact" && value === "__add_contact__") {
+      const target = form.client
+        ? `/sales/contacts/add?clientId=${encodeURIComponent(form.client)}`
+        : "/sales/contacts/add";
+      navigateToQuickCreate(target);
+      return;
+    }
     setForm((prev) => ({
       ...prev,
       [name]: value,
@@ -65,6 +156,7 @@ const ProjectForm = () => {
     setSaving(true);
     try {
       await createProject({ ...form, clientContact: form.clientContact || undefined });
+      sessionStorage.removeItem(SALES_PROJECT_DRAFT_KEY);
       navigate("/sales/projects");
     } catch (err) {
       setError(err.response?.data?.message || "Failed to create project");
@@ -93,6 +185,7 @@ const ProjectForm = () => {
             <label className={labelCls}>Client *</label>
             <select name="client" required value={form.client} onChange={handleChange} className={inputCls}>
               <option value="">Select client</option>
+              <option value="__add_client__">+ Add a client</option>
               {sortedClients.map((c) => (
                 <option key={c._id} value={c._id}>{c.name}</option>
               ))}
@@ -102,6 +195,7 @@ const ProjectForm = () => {
             <label className={labelCls}>Client Contact</label>
             <select name="clientContact" value={form.clientContact} onChange={handleChange} className={inputCls}>
               <option value="">Select contact (optional)</option>
+              <option value="__add_contact__">+ Add client contact</option>
               {sortedContacts.map((c) => (
                 <option key={c._id} value={c._id}>{c.firstName} {c.lastName}</option>
               ))}
@@ -146,7 +240,14 @@ const ProjectForm = () => {
           <button type="submit" disabled={saving} className="px-5 py-2.5 text-sm rounded-lg bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-60">
             {saving ? "Creating..." : "Create Project"}
           </button>
-          <button type="button" onClick={() => navigate("/sales/projects")} className="px-5 py-2.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.removeItem(SALES_PROJECT_DRAFT_KEY);
+              navigate("/sales/projects");
+            }}
+            className="px-5 py-2.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+          >
             Cancel
           </button>
         </div>

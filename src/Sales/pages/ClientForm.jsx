@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useMemo } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ChevronLeft,
   ChevronDown,
@@ -24,11 +24,10 @@ import { getCurrentUser } from "../../lib/authApi";
 import { countryCodes } from "../../lib/countryCodes";
 import TypeSelectionDropdown from "../../components/TypeSelectionDropdown";
 import {
-  COUNTRY_DATA,
+  getDefaultMasterLocation,
   getDefaultZip,
-  getZipsForCity,
-  resolveLocationDefaults,
 } from "../../lib/locationData";
+import { useCascadingLocation } from "../lib/useCascadingLocation";
 
 // Fallbacks for when the Membership / Type / Currency masters are empty.
 const DEFAULT_MEMBERSHIPS = [
@@ -73,10 +72,10 @@ const emptyClient = {
   phone: "",
   website: "",
   address: "",
-  country: "India",
-  state: "Delhi",
-  city: "New Delhi",
-  zip: getDefaultZip("New Delhi", "India", "Delhi"),
+  country: "",
+  state: "",
+  city: "",
+  zip: "",
   currency: "INR",
   gstIn: "",
   vat: "",
@@ -213,6 +212,8 @@ const ClientForm = () => {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = location.state?.returnTo;
 
   const [form, setForm] = useState(() => ({
     ...emptyClient,
@@ -257,9 +258,15 @@ const ClientForm = () => {
 
       if (!isEdit) {
         const domainList = loaded.domains.length ? loaded.domains : DEFAULT_DOMAINS;
+        const defaultLoc = getDefaultMasterLocation({
+          countries: loaded.countries,
+          states: loaded.states,
+          cities: loaded.cities,
+        });
         setForm((prev) => ({
           ...prev,
           domain: prev.domain || domainList.find((d) => d === "Gaming Company") || domainList[0] || "",
+          ...(prev.country ? {} : defaultLoc),
         }));
       }
     });
@@ -283,16 +290,17 @@ const ClientForm = () => {
           countryCode = matched.code;
           phone = phone.replace(matched.code, "").trim();
         }
-        const resolvedLocation = resolveLocationDefaults({
-          country: client.country || "India",
-          state: client.state,
-          city: client.city,
-          zip: client.zip || client.zipCode,
-        });
+        const country = (client.country || "").trim();
+        const state = (client.state || "").trim();
+        const city = (client.city || "").trim();
+        const zip = (client.zip || client.zipCode || "").trim() || getDefaultZip(city, country, state);
         setForm({
           ...emptyClient,
           ...client,
-          ...resolvedLocation,
+          country,
+          state,
+          city,
+          zip,
           countryCode,
           phone: phone.replace(/\D/g, ""),
           registrationDate: client.registrationDate
@@ -319,73 +327,17 @@ const ClientForm = () => {
     ...form.membership,
   ]);
 
-  // Country -> State -> City cascade: the admin's masters merged with the
-  // bundled COUNTRY_DATA, since the masters only cover part of each country.
-  const fallbackCountry = (country) => COUNTRY_DATA.find((c) => sameText(c.name, country));
-
-  const statesFor = (country) =>
-    uniqueSorted([
-      ...masters.states.filter((s) => sameText(s.country, country)).map((s) => s.name),
-      ...(fallbackCountry(country)?.states.map((s) => s.name) || []),
-    ]);
-
-  // The City master records a district rather than a state, so cities are
-  // matched to the selected state through that field.
-  const citiesFor = (country, state) =>
-    uniqueSorted([
-      ...masters.cities.filter((c) => sameText(c.district, state)).map((c) => c.name),
-      ...(fallbackCountry(country)?.states.find((s) => sameText(s.name, state))?.cities || []),
-    ]);
-
-  const countryOptions = withCurrent(
-    uniqueSorted([...masters.countries.map((c) => c.name), ...COUNTRY_DATA.map((c) => c.name)]),
-    form.country
-  );
-  // Empty means "no list for this selection" and the field becomes free text.
-  const stateList = statesFor(form.country);
-  const cityList = citiesFor(form.country, form.state);
-  const availableStates = stateList.length ? withCurrent(stateList, form.state) : [];
-  const availableCities = cityList.length ? withCurrent(cityList, form.city) : [];
-  const availableZips = getZipsForCity(form.city, form.country, form.state);
-
-  const handleCountryChange = (e) => {
-    const newCountry = e.target.value;
-    const firstState = statesFor(newCountry)[0] || "";
-    const firstCity = citiesFor(newCountry, firstState)[0] || "";
-    const firstZip = getDefaultZip(firstCity, newCountry, firstState);
-    const newCurrency = fallbackCountry(newCountry)?.currency || "USD";
-
-    setForm((prev) => ({
-      ...prev,
-      country: newCountry,
-      state: firstState,
-      city: firstCity,
-      zip: firstZip,
-      currency: newCountry === "India" ? "INR" : prev.currency || newCurrency,
-    }));
-  };
-
-  const handleStateChange = (e) => {
-    const newState = e.target.value;
-    const firstCity = citiesFor(form.country, newState)[0] || "";
-    const firstZip = getDefaultZip(firstCity, form.country, newState);
-    setForm((prev) => ({
-      ...prev,
-      state: newState,
-      city: firstCity,
-      zip: firstZip,
-    }));
-  };
-
-  const handleCityChange = (e) => {
-    const newCity = e.target.value;
-    const firstZip = getDefaultZip(newCity, form.country, form.state);
-    setForm((prev) => ({
-      ...prev,
-      city: newCity,
-      zip: firstZip,
-    }));
-  };
+  const {
+    countryOptions,
+    availableStates,
+    availableCities,
+    availableZips,
+    loadingZips,
+    handleCountryChange,
+    handleStateChange,
+    handleCityChange,
+    handleZipChange,
+  } = useCascadingLocation({ form, setForm, masters, syncCurrency: true });
 
   // Drag and drop documents
   const handleFilesAdded = (files) => {
@@ -480,9 +432,27 @@ const ClientForm = () => {
       payload.append("documentNames", JSON.stringify(uploadedFiles.map((d) => d.name.trim())));
       uploadedFiles.forEach((d) => payload.append("documents", d.file));
 
-      if (isEdit) await updateClient(id, payload);
-      else await createClient(payload);
-      navigate("/sales/clients");
+      if (isEdit) {
+        await updateClient(id, payload);
+        if (returnTo) {
+          navigate(returnTo, { state: { restoreProjectDraft: true } });
+        } else {
+          navigate("/sales/clients");
+        }
+      } else {
+        const created = await createClient(payload);
+        if (returnTo) {
+          navigate(returnTo, {
+            state: {
+              restoreProjectDraft: true,
+              createdClient: created,
+              createdClientId: created?._id,
+            },
+          });
+        } else {
+          navigate("/sales/clients");
+        }
+      }
     } catch (err) {
       const apiErrors = err.response?.data?.errors;
       setError(
@@ -510,7 +480,7 @@ const ClientForm = () => {
       <div className="flex items-center gap-4">
         <button
           type="button"
-          onClick={() => navigate("/sales/clients")}
+          onClick={() => navigate(returnTo || "/sales/clients", returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
           className="w-10 h-10 flex items-center justify-center rounded-2xl bg-white border border-slate-200/80 text-slate-600 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/50 shadow-xs transition-all shrink-0"
           title="Go back"
         >
@@ -787,9 +757,9 @@ const ClientForm = () => {
                 <FormField label="ZIP Code">
                   <TypeSelectionDropdown
                     value={form.zip || ""}
-                    onChange={(val) => updateField("zip", val)}
+                    onChange={handleZipChange}
                     options={availableZips}
-                    placeholder="Type or select ZIP code"
+                    placeholder={loadingZips ? "Loading ZIP codes..." : "Type or select ZIP code"}
                     inputClassName={inputClass}
                   />
                 </FormField>
@@ -1002,7 +972,7 @@ const ClientForm = () => {
           <div className="pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row gap-3 justify-end">
             <button
               type="button"
-              onClick={() => navigate("/sales/clients")}
+              onClick={() => navigate(returnTo || "/sales/clients", returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
               className="px-6 py-2.5 bg-white border border-slate-200/90 text-slate-700 hover:border-slate-300 hover:bg-slate-50 rounded-xl text-sm font-bold transition-all shadow-xs"
             >
               Cancel

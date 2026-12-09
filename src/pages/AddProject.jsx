@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, ArrowLeft, Check, X, Info, ArrowRight, Upload, Trash2 } from 'lucide-react';
 import { createProject, getProjects, updateProject, getProject, uploadProjectFiles, deleteProjectFile, projectFileHref } from '../lib/projectApi';
-import { getClients, createClient, getNextMembershipCode } from '../lib/clientApi';
-import { getContacts, createContact } from '../lib/contactApi';
+import { getClients } from '../lib/clientApi';
+import { getContacts } from '../lib/contactApi';
 import { getLanguages } from '../lib/languageApi';
 import { getTools } from '../lib/toolApi';
 import { getSpecializations } from '../lib/specializationApi';
@@ -15,13 +15,6 @@ import { sortAlpha } from '../lib/sortOptions';
 const DEFAULT_TRANSLATION_TASKS = [
   { taskName: 'Translation', rate: 1 },
 ];
-
-const getLangCode = (langId, languageList) => {
-  const lang = languageList.find((l) => l._id === langId);
-  if (!lang) return '';
-  if (lang.localeCode) return lang.localeCode.toUpperCase();
-  return lang.name?.slice(0, 3).toUpperCase() || '';
-};
 
 const getLangName = (langId, languageList) => {
   const lang = languageList.find((l) => l._id === langId);
@@ -44,21 +37,54 @@ const createDefaultTasks = (currency = 'INR', defaultUnit = 'word') =>
   DEFAULT_TRANSLATION_TASKS.map((t) => ({
     taskName: t.taskName,
     unit: defaultUnit,
-    quantity: 100,
+    quantity: 0,
     rate: t.rate,
     currency,
-    fees: calcTaskFees(100, t.rate),
+    fees: calcTaskFees(0, t.rate),
     startDate: '',
     endDate: '',
     status: 'Not Started',
   }));
 
+const ADMIN_PROJECT_DRAFT_KEY = 'admin_project_draft';
+
+const getTodayDate = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 export default function AddProject() {
   const navigate = useNavigate();
   const location = useLocation();
+  const mountStateRef = useRef(location.state);
+  const restoredDraftRef = useRef(undefined);
+  if (restoredDraftRef.current === undefined) {
+    const shouldRestore =
+      location.state?.restoreProjectDraft ||
+      location.state?.createdClientId ||
+      location.state?.createdContactId;
+    if (!shouldRestore) {
+      sessionStorage.removeItem(ADMIN_PROJECT_DRAFT_KEY);
+      restoredDraftRef.current = null;
+    } else {
+      try {
+        const raw = sessionStorage.getItem(ADMIN_PROJECT_DRAFT_KEY);
+        restoredDraftRef.current = raw ? JSON.parse(raw) : null;
+      } catch {
+        restoredDraftRef.current = null;
+      } finally {
+        sessionStorage.removeItem(ADMIN_PROJECT_DRAFT_KEY);
+      }
+    }
+  }
+  const restoredDraft = restoredDraftRef.current;
 
-  const editId = location.state?.project?.id || location.state?.project?._id;
+  const editId = location.state?.project?.id || location.state?.project?._id || restoredDraft?.editId;
   const isEditMode = Boolean(editId);
+  const editMetaRef = useRef({ editId, isEditMode });
 
   const [loading, setLoading] = useState(true);
 
@@ -72,34 +98,56 @@ export default function AddProject() {
   const [unitsList, setUnitsList] = useState([]);
   const [services, setServices] = useState([]);
 
-  const [formData, setFormData] = useState({
-    projectName: '',
-    projectId: '',
-    projectCode: '',
-    client: '',
-    clientContact: '',
-    clientPO: '',
-    clientProjectCode: '',
-    projectStatus: 'In Progress',
-    isProgramGroup: false,
-    programName: '',
-    amount: '',
-    startDate: '',
-    dueDate: '',
-    dueTime: '',
-    dueTimeZone: 'IST',
-    description: '',
-    translationTool: '',
-    subjectMatter: '',
-    gstEnabled: false,
-    cgstPercent: 9,
-    sgstPercent: 9,
-    igstPercent: 18,
-    otherCharges: 0,
-    otherChargesLabel: 'None',
-    targets: [],
-    referenceFiles: [],
-    workingFiles: [],
+  const [formData, setFormData] = useState(() => {
+    const base = {
+      projectName: '',
+      projectId: '',
+      projectCode: '',
+      client: '',
+      clientContact: '',
+      clientPO: '',
+      clientProjectCode: '',
+      projectStatus: 'In Progress',
+      isProgramGroup: false,
+      programName: '',
+      amount: '',
+      startDate: isEditMode ? '' : getTodayDate(),
+      dueDate: '',
+      dueTime: '',
+      dueTimeZone: 'IST',
+      description: '',
+      translationTool: '',
+      subjectMatter: '',
+      gstEnabled: false,
+      cgstPercent: 9,
+      sgstPercent: 9,
+      igstPercent: 18,
+      otherCharges: 0,
+      otherChargesLabel: 'None',
+      targets: [],
+      referenceFiles: [],
+      workingFiles: [],
+    };
+    if (restoredDraft?.formData) {
+      Object.assign(base, restoredDraft.formData);
+    }
+    if (location.state?.createdClientId) {
+      base.client = location.state.createdClientId;
+      base.clientContact = '';
+    }
+    if (location.state?.createdContact) {
+      const createdContact = location.state.createdContact;
+      base.clientContact = createdContact._id || location.state.createdContactId || '';
+      if (!base.client && createdContact.clientId) {
+        base.client = createdContact.clientId;
+      }
+    } else if (location.state?.createdContactId) {
+      base.clientContact = location.state.createdContactId;
+    }
+    if (!isEditMode && !base.startDate) {
+      base.startDate = getTodayDate();
+    }
+    return base;
   });
   // Files picked before the project exists; uploaded once it has an id.
   const [pendingFiles, setPendingFiles] = useState({ referenceFiles: [], workingFiles: [] });
@@ -119,8 +167,18 @@ export default function AddProject() {
           getUnits(),
           getServices(),
         ]);
-        setClients(sortAlpha(clientsRes, (c) => c.name));
-        setContacts(sortAlpha(contactsRes, (c) => `${c.firstName || ''} ${c.lastName || ''}`.trim()));
+        const nextClients = Array.isArray(clientsRes) ? [...clientsRes] : [];
+        const createdClient = mountStateRef.current?.createdClient;
+        if (createdClient?._id && !nextClients.some((c) => c._id === createdClient._id)) {
+          nextClients.push(createdClient);
+        }
+        const nextContacts = Array.isArray(contactsRes) ? [...contactsRes] : [];
+        const createdContact = mountStateRef.current?.createdContact;
+        if (createdContact?._id && !nextContacts.some((c) => c._id === createdContact._id)) {
+          nextContacts.push(createdContact);
+        }
+        setClients(sortAlpha(nextClients, (c) => c.name));
+        setContacts(sortAlpha(nextContacts, (c) => `${c.firstName || ''} ${c.lastName || ''}`.trim()));
         setLanguages(sortAlpha(langsRes, (l) => l.localeCode || l.name));
         setTools(sortAlpha(toolsRes.filter((t) => t.status === 'Active'), (t) => t.name));
         setSpecializations(sortAlpha(specsRes.filter((s) => s.status === 'Active'), (s) => s.name));
@@ -140,9 +198,15 @@ export default function AddProject() {
         const hiIN = langsRes.find((l) => l.localeCode === 'hi-IN' || l.name === 'Hindi');
         const enUS = langsRes.find((l) => l.localeCode === 'en-US' || l.name === 'English' || l.name === 'English (US)');
 
+        const matchedClientId =
+          createdContact?.clientId ||
+          (createdContact?.company
+            ? nextClients.find((c) => c.name === createdContact.company)?._id || ''
+            : '');
+
         let editData = null;
-        if (isEditMode) {
-          editData = await getProject(editId);
+        if (editMetaRef.current.isEditMode && !restoredDraftRef.current?.formData) {
+          editData = await getProject(editMetaRef.current.editId);
         }
 
         setFormData((prev) => {
@@ -193,16 +257,24 @@ export default function AddProject() {
             };
           }
 
+          const resolvedClientId = prev.client || matchedClientId || '';
+          const resolvedCurrency =
+            nextClients.find((c) => c._id === resolvedClientId)?.currency || 'INR';
+
           if (prev.targets.length === 0) {
             return {
               ...prev,
+              ...(!prev.client && matchedClientId ? { client: matchedClientId } : {}),
               targets: [{
                 sourceLanguage: enUS ? enUS._id : '',
                 targetLanguage: hiIN ? hiIN._id : '',
                 service: '',
-                tasks: createDefaultTasks('INR', getDefaultUnit(unitsRes))
+                tasks: createDefaultTasks(resolvedCurrency, getDefaultUnit(unitsRes))
               }]
             };
+          }
+          if (!prev.client && matchedClientId) {
+            return { ...prev, client: matchedClientId };
           }
           return prev;
         });
@@ -215,51 +287,27 @@ export default function AddProject() {
     fetchAll();
   }, []);
 
-  const [quickAdd, setQuickAdd] = useState(null); // 'client' | 'contact' | null
-  const [quickForm, setQuickForm] = useState({});
-  const [quickSaving, setQuickSaving] = useState(false);
-
-  const openQuickAdd = (type) => {
-    if (type === 'contact' && !formData.client) {
-      alert('Please select a client first.');
+  const navigateToQuickCreate = (type) => {
+    try {
+      sessionStorage.setItem(
+        ADMIN_PROJECT_DRAFT_KEY,
+        JSON.stringify({ editId: editId || null, formData })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+    if (type === 'client') {
+      navigate('/clients/add-client', { state: { returnTo: '/projects/add-project' } });
       return;
     }
-    setQuickForm({});
-    setQuickAdd(type);
-  };
-
-  const handleQuickSave = async (e) => {
-    e.preventDefault();
-    try {
-      setQuickSaving(true);
-      if (quickAdd === 'client') {
-        const membershipCode = await getNextMembershipCode();
-        const created = await createClient({
-          name: quickForm.name,
-          email: quickForm.email || '',
-          phone: quickForm.phone || '',
-          membershipCode,
-        });
-        setClients((prev) => sortAlpha([...prev, created], (c) => c.name));
-        handleInputChange('client', created._id);
-      } else {
-        const created = await createContact({
-          firstName: quickForm.firstName,
-          lastName: quickForm.lastName,
-          email: quickForm.email,
-          phone: quickForm.phone || '',
-          company: selectedClient?.name || '',
-          clientId: formData.client,
-        });
-        setContacts((prev) => sortAlpha([...prev, created], (c) => `${c.firstName || ''} ${c.lastName || ''}`.trim()));
-        handleInputChange('clientContact', created._id);
-      }
-      setQuickAdd(null);
-    } catch (err) {
-      alert(err?.response?.data?.message || `Failed to add ${quickAdd}.`);
-    } finally {
-      setQuickSaving(false);
-    }
+    const clientObj = clients.find((c) => c._id === formData.client);
+    navigate('/contacts/add-contact', {
+      state: {
+        returnTo: '/projects/add-project',
+        clientId: formData.client || '',
+        clientName: clientObj?.name || '',
+      },
+    });
   };
 
   const handleInputChange = (field, value) => {
@@ -380,7 +428,7 @@ export default function AddProject() {
     newTargets[targetIndex].tasks.push({
       taskName: '',
       unit: getDefaultUnit(unitsList),
-      quantity: 100,
+      quantity: 0,
       rate: 0,
       currency: clientCurrency,
       fees: 0,
@@ -506,6 +554,7 @@ export default function AddProject() {
         }
       }
 
+      sessionStorage.removeItem(ADMIN_PROJECT_DRAFT_KEY);
       alert(isEditMode ? 'Project updated successfully!' : 'Project created successfully!');
       navigate('/projects');
     } catch (error) {
@@ -537,31 +586,6 @@ export default function AddProject() {
 
   return (
     <div className="ap-page">
-      {quickAdd && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <form onSubmit={handleQuickSave} style={{ background: '#fff', borderRadius: 12, padding: 24, width: 380, maxWidth: '92vw', display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <h3 style={{ margin: 0 }}>{quickAdd === 'client' ? 'Add Client' : `Add Contact${selectedClient ? ` for ${selectedClient.name}` : ''}`}</h3>
-            {(quickAdd === 'client'
-              ? [['name', 'Client Name', true], ['email', 'Email'], ['phone', 'Phone']]
-              : [['firstName', 'First Name', true], ['lastName', 'Last Name', true], ['email', 'Email', true], ['phone', 'Phone']]
-            ).map(([key, label, req]) => (
-              <input
-                key={key}
-                className="ap-input"
-                placeholder={label + (req ? ' *' : '')}
-                required={!!req}
-                type={key === 'email' ? 'email' : 'text'}
-                value={quickForm[key] || ''}
-                onChange={(e) => setQuickForm({ ...quickForm, [key]: e.target.value })}
-              />
-            ))}
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" className="ap-btn-cancel" onClick={() => setQuickAdd(null)}>Cancel</button>
-              <button type="submit" className="ap-btn-create" disabled={quickSaving}>{quickSaving ? 'Saving…' : 'Save'}</button>
-            </div>
-          </form>
-        </div>
-      )}
       {/* ── HEADER ── */}
       <header className="ap-header">
         <div className="ap-header-brand">
@@ -569,7 +593,14 @@ export default function AddProject() {
           <p className="ap-logo-sub">A Brand of Convoq Technologies Pvt. Ltd.</p>
         </div>
         <div className="ap-header-right">
-          <button type="button" onClick={() => navigate('/projects')} className="ap-back-btn">
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.removeItem(ADMIN_PROJECT_DRAFT_KEY);
+              navigate('/projects');
+            }}
+            className="ap-back-btn"
+          >
             <ArrowLeft size={14} /> Back to Projects
           </button>
           <h2 className="ap-page-title">{isEditMode ? 'Edit Project' : 'Create Project'}</h2>
@@ -639,12 +670,12 @@ export default function AddProject() {
                 <label className="ap-label">Client</label>
                 <select
                   value={formData.client}
-                  onChange={(e) => e.target.value === '__add_new__' ? openQuickAdd('client') : handleInputChange('client', e.target.value)}
+                  onChange={(e) => e.target.value === '__add_client__' ? navigateToQuickCreate('client') : handleInputChange('client', e.target.value)}
                   className="ap-input"
                 >
                   <option value="">Select Client</option>
+                  <option value="__add_client__">+ Add a client</option>
                   {clients.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-                  <option value="__add_new__">+ Add new client…</option>
                 </select>
               </div>
               {/* Client Contact */}
@@ -652,14 +683,14 @@ export default function AddProject() {
                 <label className="ap-label">Client Contact</label>
                 <select
                   value={formData.clientContact}
-                  onChange={(e) => e.target.value === '__add_new__' ? openQuickAdd('contact') : handleInputChange('clientContact', e.target.value)}
+                  onChange={(e) => e.target.value === '__add_contact__' ? navigateToQuickCreate('contact') : handleInputChange('clientContact', e.target.value)}
                   className="ap-input"
                 >
                   <option value="">Select Contact</option>
+                  <option value="__add_contact__">+ Add client contact</option>
                   {contacts
                     .filter(c => !formData.client || c.company === clients.find(cl => cl._id === formData.client)?.name || c.clientId === formData.client)
                     .map(c => <option key={c._id} value={c._id}>{c.firstName} {c.lastName}</option>)}
-                  <option value="__add_new__">+ Add new contact…</option>
                 </select>
               </div>
               {/* Start Date */}
@@ -1181,7 +1212,14 @@ export default function AddProject() {
             <Check size={16} />
             {uploadingFiles ? 'Saving...' : isEditMode ? 'Update Project' : 'Create Project'}
           </button>
-          <button type="button" onClick={() => navigate('/projects')} className="ap-btn-cancel">
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.removeItem(ADMIN_PROJECT_DRAFT_KEY);
+              navigate('/projects');
+            }}
+            className="ap-btn-cancel"
+          >
             <X size={16} />
             Cancel
           </button>

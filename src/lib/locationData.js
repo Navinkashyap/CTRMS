@@ -1,5 +1,6 @@
 // Shared Country -> State -> City -> ZIP cascading master data & helpers
-// used by Admin Portal's AddClient and AddContact forms.
+// used by Admin Portal's AddClient and Sales Portal's ClientForm / ContactForm.
+import { Country, State, City } from 'country-state-city';
 
 export const COUNTRY_DATA = [
   {
@@ -855,39 +856,217 @@ const CITY_ZIP_OVERRIDES = {
 };
 
 const norm = (val) => String(val || '').trim().toLowerCase();
+const isActiveItem = (item) => item?.status !== 'Inactive';
+const uniqueSorted = (list) =>
+  [...new Set(list.filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+
+const ALL_CSC_COUNTRIES = Country.getAllCountries();
+
+export const findCscCountry = (countryName) => {
+  const target = norm(countryName);
+  if (!target) return null;
+  const alias = target === 'usa' ? 'us' : target === 'uk' ? 'gb' : target === 'uae' ? 'ae' : target;
+  return (
+    ALL_CSC_COUNTRIES.find((c) => norm(c.name) === alias || norm(c.isoCode) === alias) ||
+    null
+  );
+};
+
+export const findCscState = (countryName, stateName) => {
+  const cscCountry = findCscCountry(countryName);
+  const target = norm(stateName);
+  if (!cscCountry || !target) return null;
+  return (
+    State.getStatesOfCountry(cscCountry.isoCode).find(
+      (s) => norm(s.name) === target || norm(s.isoCode) === target
+    ) || null
+  );
+};
+
+export const getLocationCountryIso = (countryName) => findCscCountry(countryName)?.isoCode || '';
+export const getLocationStateIso = (countryName, stateName) =>
+  findCscState(countryName, stateName)?.isoCode || '';
+
+export const getMasterCountryNames = (masterCountries = []) =>
+  uniqueSorted(masterCountries.filter(isActiveItem).map((c) => c.name));
+
+export const getMasterStateNames = (countryName, masterStates = []) => {
+  const target = norm(countryName);
+  if (!target) return [];
+  return uniqueSorted(
+    masterStates
+      .filter((s) => isActiveItem(s) && norm(s.country) === target)
+      .map((s) => s.name)
+  );
+};
+
+export const getMasterCityNames = (stateName, masterCities = []) => {
+  const stateTarget = norm(stateName);
+  if (!stateTarget) return [];
+  return uniqueSorted(
+    masterCities
+      .filter((c) => isActiveItem(c) && norm(c.district || c.state) === stateTarget)
+      .map((c) => c.name)
+  );
+};
+
+export const resolveLocationFromMasters = (
+  { country = '', state = '', city = '', zip = '' } = {},
+  { countries = [], states = [], cities = [] } = {}
+) => {
+  const countryNames = getMasterCountryNames(countries);
+  const rawCountry = String(country || '').trim();
+  const matchedCountry = countryNames.find((name) => norm(name) === norm(rawCountry));
+  const resolvedCountry = matchedCountry || rawCountry;
+
+  if (!resolvedCountry) {
+    return { country: '', state: '', city: '', zip: '' };
+  }
+
+  const stateNames = getMasterStateNames(resolvedCountry, states);
+  const rawState = String(state || '').trim();
+  const matchedState = rawState ? stateNames.find((name) => norm(name) === norm(rawState)) : '';
+  const resolvedState = rawState ? matchedState || rawState : stateNames[0] || '';
+
+  const cityNames = getMasterCityNames(resolvedState, cities);
+  const rawCity = String(city || '').trim();
+  const matchedCity = rawCity ? cityNames.find((name) => norm(name) === norm(rawCity)) : '';
+  const resolvedCity = rawCity ? matchedCity || rawCity : cityNames[0] || '';
+
+  const rawZip = String(zip || '').trim();
+  const resolvedZip = rawZip || getDefaultZip(resolvedCity, resolvedCountry, resolvedState);
+
+  return {
+    country: resolvedCountry,
+    state: resolvedState,
+    city: resolvedCity,
+    zip: resolvedZip,
+  };
+};
+
+export const getDefaultMasterLocation = ({ countries = [], states = [], cities = [] } = {}) => {
+  const countryNames = getMasterCountryNames(countries);
+  const country = countryNames.find((name) => norm(name) === 'india') || countryNames[0] || '';
+  if (!country) {
+    return { country: '', state: '', city: '', zip: '', currency: 'INR' };
+  }
+
+  const stateNames = getMasterStateNames(country, states);
+  const state =
+    (norm(country) === 'india' && stateNames.find((name) => norm(name) === 'delhi')) ||
+    stateNames[0] ||
+    '';
+
+  const cityNames = getMasterCityNames(state, cities);
+  const city =
+    (norm(state) === 'delhi' && cityNames.find((name) => norm(name) === 'new delhi')) ||
+    cityNames[0] ||
+    '';
+
+  const zip = getDefaultZip(city, country, state);
+  const currency = norm(country) === 'india' ? 'INR' : findCountry(country)?.currency || 'USD';
+
+  return { country, state, city, zip, currency };
+};
+
+export const getAllCountryNames = (masterCountries = []) =>
+  uniqueSorted([
+    ...ALL_CSC_COUNTRIES.map((c) => c.name),
+    ...COUNTRY_DATA.map((c) => c.name),
+    ...masterCountries.filter(isActiveItem).map((c) => c.name),
+  ]);
+
+export const getAllStateNames = (countryName, masterStates = []) => {
+  const target = norm(countryName);
+  if (!target) return [];
+  const staticCountry = COUNTRY_DATA.find((c) => norm(c.name) === target);
+  const cscCountry = findCscCountry(countryName);
+  const cscStates = cscCountry ? State.getStatesOfCountry(cscCountry.isoCode).map((s) => s.name) : [];
+  const customStates = masterStates
+    .filter((s) => isActiveItem(s) && norm(s.country) === target)
+    .map((s) => s.name);
+
+  return uniqueSorted([
+    ...cscStates,
+    ...(staticCountry?.states.map((s) => s.name) || []),
+    ...customStates,
+  ]);
+};
+
+export const getAllCityNames = (countryName, stateName, masterCities = []) => {
+  const countryTarget = norm(countryName);
+  if (!countryTarget) return [];
+  const stateTarget = norm(stateName);
+
+  const staticCountry = COUNTRY_DATA.find((c) => norm(c.name) === countryTarget);
+  const staticCities = stateTarget
+    ? staticCountry?.states.find((s) => norm(s.name) === stateTarget)?.cities || []
+    : staticCountry?.states.flatMap((s) => s.cities) || [];
+
+  const cscCountry = findCscCountry(countryName);
+  let cscCities = [];
+  if (cscCountry) {
+    if (stateTarget) {
+      const cscState = findCscState(countryName, stateName);
+      if (cscState) {
+        cscCities = City.getCitiesOfState(cscCountry.isoCode, cscState.isoCode).map((c) => c.name);
+      } else if (State.getStatesOfCountry(cscCountry.isoCode).length === 0) {
+        cscCities = City.getCitiesOfCountry(cscCountry.isoCode).map((c) => c.name);
+      }
+    } else if (State.getStatesOfCountry(cscCountry.isoCode).length === 0) {
+      cscCities = City.getCitiesOfCountry(cscCountry.isoCode).map((c) => c.name);
+    } else {
+      cscCities = City.getCitiesOfCountry(cscCountry.isoCode).map((c) => c.name);
+    }
+  }
+
+  const customCities = stateTarget
+    ? masterCities.filter((c) => isActiveItem(c) && norm(c.district) === stateTarget).map((c) => c.name)
+    : [];
+
+  return uniqueSorted([...cscCities, ...staticCities, ...customCities]);
+};
 
 export const findCountry = (countryName) => {
   const target = norm(countryName);
   if (!target) return null;
-  return COUNTRY_DATA.find((c) => norm(c.name) === target) || null;
+  const staticMatch = COUNTRY_DATA.find((c) => norm(c.name) === target);
+  if (staticMatch) return staticMatch;
+
+  const cscMatch = findCscCountry(countryName);
+  if (!cscMatch) return null;
+  const cscStates = State.getStatesOfCountry(cscMatch.isoCode);
+  return {
+    name: cscMatch.name,
+    code: cscMatch.phonecode ? `+${String(cscMatch.phonecode).replace(/^\+/, '')}` : '',
+    currency: cscMatch.currency || 'USD',
+    states: cscStates.map((s) => ({ name: s.name, cities: [] })),
+  };
 };
 
 export const getStatesForCountry = (countryName) => {
-  const country = findCountry(countryName);
-  return country ? country.states : [];
+  const names = getAllStateNames(countryName);
+  return names.map((name) => ({
+    name,
+    cities: getAllCityNames(countryName, name),
+  }));
 };
 
 export const findState = (countryName, stateName) => {
   const target = norm(stateName);
   if (!target) return null;
-  return getStatesForCountry(countryName).find((s) => norm(s.name) === target) || null;
+  const matchedName = getAllStateNames(countryName).find((name) => norm(name) === target);
+  if (!matchedName) return null;
+  return { name: matchedName, cities: getAllCityNames(countryName, matchedName) };
 };
 
-export const getCitiesForState = (countryName, stateName) => {
-  const states = getStatesForCountry(countryName);
-  if (!states.length) return [];
-  if (!norm(stateName)) {
-    return states.flatMap((s) => s.cities);
-  }
-  const state = findState(countryName, stateName);
-  return state ? state.cities : [];
-};
+export const getCitiesForState = (countryName, stateName) => getAllCityNames(countryName, stateName);
 
 export const findCityName = (cityName, countryName = '', stateName = '') => {
   const target = norm(cityName);
   if (!target) return '';
 
-  const scopedCities = getCitiesForState(countryName, stateName);
+  const scopedCities = getAllCityNames(countryName, stateName);
   const scopedMatch = scopedCities.find((c) => norm(c) === target);
   if (scopedMatch) return scopedMatch;
 

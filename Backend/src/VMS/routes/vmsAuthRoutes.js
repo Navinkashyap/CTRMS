@@ -255,7 +255,17 @@ router.post("/vendor/google", async (req, res, next) => {
 // ─── POST /api/vms/auth/vendor/register ─── Vendor manual registration ──────
 router.post("/vendor/register", async (req, res, next) => {
   try {
-    const { name, email, password, mobile, mobileCode, country } = req.body;
+    const {
+      name,
+      fullName,
+      companyName,
+      accountType,
+      email,
+      password,
+      mobile,
+      mobileCode,
+      country,
+    } = req.body;
 
     if (!name || !email || !password) {
       return res
@@ -282,8 +292,15 @@ router.post("/vendor/register", async (req, res, next) => {
     // Generate vendor code
     const vendorCode = await generateNextVendorCode("V-");
 
-    // Split name into firstName and lastName so it shows in Personal Details
-    const nameParts = name.trim().split(/\s+/);
+    // Split personal name into firstName and lastName so it shows in Personal Details
+    const normalizedAccountType =
+      accountType === "Company"
+        ? "Company"
+        : accountType === "Freelancer"
+          ? "Freelancer"
+          : "";
+    const personalName = String(fullName || name).trim();
+    const nameParts = personalName.split(/\s+/);
     const firstName = nameParts[0] || "";
     const lastName = nameParts.slice(1).join(" ") || "";
 
@@ -292,6 +309,8 @@ router.post("/vendor/register", async (req, res, next) => {
       name,
       firstName,
       lastName,
+      accountType: normalizedAccountType,
+      companyName: normalizedAccountType === "Company" ? String(companyName || "").trim() : "",
       email: email.toLowerCase(),
       password,
       mobile: mobile || "",

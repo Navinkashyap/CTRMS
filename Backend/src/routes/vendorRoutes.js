@@ -1,20 +1,25 @@
 import express from "express";
 import multer from "multer";
+import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import Vendor from "../models/Vendor.js";
+import VendorTranslationService from "../models/VendorTranslationService.js";
+import Job from "../models/Job.js";
 import VMSUser from "../VMS/models/VMSUser.js";
 import bcrypt from "bcryptjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const uploadsDir = path.join(__dirname, "../../uploads");
 
 const router = express.Router();
 
 // Multer setup for file uploads
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, path.join(__dirname, '../../uploads'));
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    cb(null, uploadsDir);
   },
   filename: (_req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
@@ -26,7 +31,7 @@ const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
   fileFilter: (_req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif|pdf|doc|docx/;
+    const allowedTypes = /jpeg|jpg|png|gif|webp|bmp|svg|avif|jfif|pdf|doc|docx/;
     const ext = allowedTypes.test(path.extname(file.originalname).toLowerCase());
     const mime = allowedTypes.test(file.mimetype);
     if (ext || mime) cb(null, true);
@@ -52,6 +57,7 @@ const formatVendor = (vendor) => ({
   firstName: vendor.firstName,
   lastName: vendor.lastName,
   companyName: vendor.companyName,
+  accountType: vendor.accountType || "",
   panNumber: vendor.panNumber,
   email: vendor.email,
   phoneCode: vendor.phoneCode,
@@ -62,6 +68,7 @@ const formatVendor = (vendor) => ({
   altPhoneCode: vendor.altPhoneCode,
   altPhone: vendor.altPhone,
   teamsId: vendor.teamsId,
+  chatId: vendor.chatId || vendor.teamsId || "",
   remark: vendor.remark,
   dob: vendor.dob ? new Date(vendor.dob).toISOString().split("T")[0] : "",
   gender: vendor.gender,
@@ -143,7 +150,23 @@ router.put("/code/:code/personal", async (req, res, next) => {
     }
 
     const oldEmail = vendor.email;
+    const oldCode = vendor.code;
+    const requestedCode = typeof req.body.code === "string" ? req.body.code.trim() : undefined;
+
+    if (requestedCode !== undefined) {
+      if (!requestedCode) {
+        return res.status(400).json({ message: "Vendor code cannot be empty" });
+      }
+      if (requestedCode !== oldCode) {
+        const conflict = await Vendor.findOne({ code: requestedCode, _id: { $ne: vendor._id } });
+        if (conflict) {
+          return res.status(409).json({ message: `Vendor code "${requestedCode}" is already in use.` });
+        }
+      }
+    }
+
     const updates = {
+      code: requestedCode,
       title: req.body.title,
       firstName: req.body.firstName,
       lastName: req.body.lastName,
@@ -163,7 +186,8 @@ router.put("/code/:code/personal", async (req, res, next) => {
       altEmail: req.body.altEmail,
       altPhoneCode: req.body.altPhoneCode,
       altPhone: req.body.altPhone,
-      teamsId: req.body.teamsId,
+      teamsId: req.body.chatId !== undefined ? req.body.chatId : req.body.teamsId,
+      chatId: req.body.chatId !== undefined ? req.body.chatId : req.body.teamsId,
       remark: req.body.remark,
       gender: req.body.gender,
       ptft: req.body.ptft,
@@ -179,6 +203,13 @@ router.put("/code/:code/personal", async (req, res, next) => {
 
     Object.assign(vendor, updates);
     await vendor.save();
+
+    if (vendor.code !== oldCode) {
+      await Promise.all([
+        VendorTranslationService.updateMany({ vendorCode: oldCode }, { vendorCode: vendor.code }),
+        Job.updateMany({ vendorCode: oldCode }, { vendorCode: vendor.code }),
+      ]);
+    }
 
     // Keep the Vendor Manager login record (VMSUser) in sync with name/email changes
     const vmsUser = await VMSUser.findOne({ email: oldEmail });

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, ArrowLeft, Check, X, Info, ArrowRight, Upload, Trash2 } from 'lucide-react';
 // Sales Manager version of the admin "Create Project" page. Every request goes
 // through the /api/sales routes with the logged-in sales account's bearer token.
@@ -22,13 +22,6 @@ const DEFAULT_TRANSLATION_TASKS = [
   { taskName: 'Translation', rate: 1 },
 ];
 
-const getLangCode = (langId, languageList) => {
-  const lang = languageList.find((l) => l._id === langId);
-  if (!lang) return '';
-  if (lang.localeCode) return lang.localeCode.toUpperCase();
-  return lang.name?.slice(0, 3).toUpperCase() || '';
-};
-
 const getLangName = (langId, languageList) => {
   const lang = languageList.find((l) => l._id === langId);
   return lang?.name || '';
@@ -37,21 +30,42 @@ const getLangName = (langId, languageList) => {
 const calcTaskFees = (quantity, rate) =>
   (Number(quantity) || 0) * (Number(rate) || 0);
 
-const createDefaultTasks = (currency = 'INR', defaultUnit = 'Words') =>
+const getDefaultUnit = (list) => {
+  if (!list || list.length === 0) return 'word';
+  const match = list.find((u) => {
+    const n = (u?.name || u || '').trim().toLowerCase();
+    return n === 'word';
+  });
+  return match ? (match.name || match) : 'word';
+};
+
+const createDefaultTasks = (currency = 'INR', defaultUnit = 'word') =>
   DEFAULT_TRANSLATION_TASKS.map((t) => ({
     taskName: t.taskName,
     unit: defaultUnit,
-    quantity: 100,
+    quantity: 0,
     rate: t.rate,
     currency,
-    fees: calcTaskFees(100, t.rate),
+    fees: calcTaskFees(0, t.rate),
     startDate: '',
     endDate: '',
     status: 'Not Started',
   }));
 
+const SALES_PROJECT_DRAFT_KEY = 'sales_project_draft';
+
+const getTodayDate = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 export default function CreateSalesProject() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const mountStateRef = useRef(location.state);
   const [searchParams] = useSearchParams();
 
   const [loading, setLoading] = useState(true);
@@ -66,34 +80,71 @@ export default function CreateSalesProject() {
   const [unitsList, setUnitsList] = useState([]);
   const [services, setServices] = useState([]);
 
-  const [formData, setFormData] = useState({
-    projectName: '',
-    projectId: '',
-    projectCode: '',
-    client: searchParams.get('clientId') || '',
-    clientContact: '',
-    clientPO: '',
-    clientProjectCode: '',
-    projectStatus: 'In Progress',
-    isProgramGroup: false,
-    programName: '',
-    amount: '',
-    startDate: '',
-    dueDate: '',
-    dueTime: '',
-    dueTimeZone: 'IST',
-    description: '',
-    translationTool: '',
-    subjectMatter: '',
-    gstEnabled: false,
-    cgstPercent: 9,
-    sgstPercent: 9,
-    igstPercent: 18,
-    otherCharges: 0,
-    otherChargesLabel: 'None',
-    targets: [],
-    referenceFiles: [],
-    workingFiles: [],
+  const [formData, setFormData] = useState(() => {
+    const initial = {
+      projectName: '',
+      projectId: '',
+      projectCode: '',
+      client: searchParams.get('clientId') || '',
+      clientContact: '',
+      clientPO: '',
+      clientProjectCode: '',
+      projectStatus: 'In Progress',
+      isProgramGroup: false,
+      programName: '',
+      amount: '',
+      startDate: getTodayDate(),
+      dueDate: '',
+      dueTime: '',
+      dueTimeZone: 'IST',
+      description: '',
+      translationTool: '',
+      subjectMatter: '',
+      gstEnabled: false,
+      cgstPercent: 9,
+      sgstPercent: 9,
+      igstPercent: 18,
+      otherCharges: 0,
+      otherChargesLabel: 'None',
+      targets: [],
+      referenceFiles: [],
+      workingFiles: [],
+    };
+    const shouldRestore =
+      location.state?.restoreProjectDraft ||
+      location.state?.createdClientId ||
+      location.state?.createdContactId;
+
+    if (shouldRestore) {
+      try {
+        const raw = sessionStorage.getItem(SALES_PROJECT_DRAFT_KEY);
+        if (raw) {
+          Object.assign(initial, JSON.parse(raw));
+        }
+      } catch {
+        // ignore invalid draft JSON
+      } finally {
+        sessionStorage.removeItem(SALES_PROJECT_DRAFT_KEY);
+      }
+    } else {
+      sessionStorage.removeItem(SALES_PROJECT_DRAFT_KEY);
+    }
+
+    if (location.state?.createdClientId) {
+      initial.client = location.state.createdClientId;
+      initial.clientContact = '';
+    }
+    if (location.state?.createdContact) {
+      const contact = location.state.createdContact;
+      initial.clientContact = contact._id || location.state.createdContactId || '';
+      if (!initial.client && contact.clientId) {
+        initial.client = contact.clientId;
+      }
+    } else if (location.state?.createdContactId) {
+      initial.clientContact = location.state.createdContactId;
+    }
+    if (!initial.startDate) initial.startDate = getTodayDate();
+    return initial;
   });
   // Files picked before the project exists; uploaded once it has an id.
   const [pendingFiles, setPendingFiles] = useState({ referenceFiles: [], workingFiles: [] });
@@ -113,8 +164,18 @@ export default function CreateSalesProject() {
           getUnits(),
           getServices(),
         ]);
-        setClients(sortAlpha(clientsRes, (c) => c.name));
-        setContacts(sortAlpha(contactsRes, (c) => `${c.firstName || ''} ${c.lastName || ''}`.trim()));
+        const nextClients = Array.isArray(clientsRes) ? [...clientsRes] : [];
+        const createdClient = mountStateRef.current?.createdClient;
+        if (createdClient?._id && !nextClients.some((c) => c._id === createdClient._id)) {
+          nextClients.push(createdClient);
+        }
+        const nextContacts = Array.isArray(contactsRes) ? [...contactsRes] : [];
+        const createdContact = mountStateRef.current?.createdContact;
+        if (createdContact?._id && !nextContacts.some((c) => c._id === createdContact._id)) {
+          nextContacts.push(createdContact);
+        }
+        setClients(sortAlpha(nextClients, (c) => c.name));
+        setContacts(sortAlpha(nextContacts, (c) => `${c.firstName || ''} ${c.lastName || ''}`.trim()));
         setLanguages(sortAlpha(langsRes, (l) => l.name));
         setTools(sortAlpha(toolsRes.filter((t) => t.status === 'Active'), (t) => t.name));
         setSpecializations(sortAlpha(specsRes.filter((s) => s.status === 'Active'), (s) => s.name));
@@ -142,7 +203,7 @@ export default function CreateSalesProject() {
                 sourceLanguage: enUS ? enUS._id : '',
                 targetLanguage: hiIN ? hiIN._id : '',
                 service: '',
-                tasks: createDefaultTasks('INR', unitsRes.length > 0 ? unitsRes[0].name : 'Words')
+                tasks: createDefaultTasks('INR', getDefaultUnit(unitsRes))
               }]
             };
           }
@@ -157,7 +218,29 @@ export default function CreateSalesProject() {
     fetchAll();
   }, []);
 
+  const navigateToQuickCreate = (targetPath) => {
+    try {
+      sessionStorage.setItem(SALES_PROJECT_DRAFT_KEY, JSON.stringify(formData));
+    } catch {
+      // ignore storage quota errors
+    }
+    navigate(targetPath, {
+      state: { returnTo: `${location.pathname}${location.search}` },
+    });
+  };
+
   const handleInputChange = (field, value) => {
+    if (field === 'client' && value === '__add_client__') {
+      navigateToQuickCreate('/sales/clients/add');
+      return;
+    }
+    if (field === 'clientContact' && value === '__add_contact__') {
+      const target = formData.client
+        ? `/sales/contacts/add?clientId=${encodeURIComponent(formData.client)}`
+        : '/sales/contacts/add';
+      navigateToQuickCreate(target);
+      return;
+    }
     setFormData((prev) => {
       const next = { ...prev, [field]: value };
       if (field === 'isProgramGroup' && !value) {
@@ -233,7 +316,7 @@ export default function CreateSalesProject() {
           service: '',
           tasks: createDefaultTasks(
             clients.find((c) => c._id === prev.client)?.currency || 'INR',
-            unitsList.length > 0 ? unitsList[0].name : 'Words'
+            getDefaultUnit(unitsList)
           ),
         },
       ],
@@ -251,7 +334,7 @@ export default function CreateSalesProject() {
     const newTargets = [...formData.targets];
     newTargets[index][field] = value;
     if (field === 'targetLanguage' && value && newTargets[index].tasks.length === 0) {
-      newTargets[index].tasks = createDefaultTasks(clientCurrency, unitsList.length > 0 ? unitsList[0].name : 'Words');
+      newTargets[index].tasks = createDefaultTasks(clientCurrency, getDefaultUnit(unitsList));
     }
     setFormData({ ...formData, targets: newTargets });
   };
@@ -260,8 +343,8 @@ export default function CreateSalesProject() {
     const newTargets = [...formData.targets];
     newTargets[targetIndex].tasks.push({
       taskName: '',
-      unit: unitsList.length > 0 ? unitsList[0].name : 'Words',
-      quantity: 100,
+      unit: getDefaultUnit(unitsList),
+      quantity: 0,
       rate: 0,
       currency: clientCurrency,
       fees: 0,
@@ -367,6 +450,7 @@ export default function CreateSalesProject() {
         }
       }
 
+      sessionStorage.removeItem(SALES_PROJECT_DRAFT_KEY);
       alert('Project created successfully!');
       navigate('/sales/projects');
     } catch (error) {
@@ -474,6 +558,7 @@ export default function CreateSalesProject() {
                     className="ap-input"
                   >
                     <option value="">Select Client</option>
+                    <option value="__add_client__">+ Add a client</option>
                     {clients.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
                   </select>
                 </div>
@@ -486,6 +571,7 @@ export default function CreateSalesProject() {
                     className="ap-input"
                   >
                     <option value="">Select Contact</option>
+                    <option value="__add_contact__">+ Add client contact</option>
                     {contacts
                       .filter(c => !formData.client || c.company === clients.find(cl => cl._id === formData.client)?.name || c.clientId === formData.client)
                       .map(c => <option key={c._id} value={c._id}>{c.firstName} {c.lastName}</option>)}
@@ -774,7 +860,7 @@ export default function CreateSalesProject() {
                                   {unitsList.length > 0 ? (
                                     unitsList.map(u => <option key={u._id} value={u.name}>{u.name}</option>)
                                   ) : (
-                                    <option value="Words">Words</option>
+                                    <option value="word">word</option>
                                   )}
                                 </select>
                               </td>
@@ -1001,7 +1087,14 @@ export default function CreateSalesProject() {
             <Check size={16} />
             {uploadingFiles ? 'Saving...' : 'Create Project'}
           </button>
-          <button type="button" onClick={() => navigate('/sales/projects')} className="ap-btn-cancel">
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.removeItem(SALES_PROJECT_DRAFT_KEY);
+              navigate('/sales/projects');
+            }}
+            className="ap-btn-cancel"
+          >
             <X size={16} />
             Cancel
           </button>

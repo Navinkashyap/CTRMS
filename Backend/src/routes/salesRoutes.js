@@ -538,6 +538,108 @@ router.get("/masters/states", requireAuth, masterList(State, { name: 1 }));
 router.get("/masters/cities", requireAuth, masterList(City, { name: 1 }));
 router.get("/masters/departments", requireAuth, masterList(Department, { name: 1 }));
 
+const zipLookupCache = new Map();
+const normalizeLoc = (v) => String(v || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+const stateMatches = (officeState, targetState) => {
+  const a = normalizeLoc(officeState);
+  const b = normalizeLoc(targetState);
+  if (!a || !b) return true;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  return a.replace(/\band\b/g, "").trim() === b.replace(/\band\b/g, "").trim();
+};
+
+// Cached postal/ZIP code lookup for a City + State + Country when the static map has no entries.
+router.get("/locations/zips", requireAuth, async (req, res) => {
+  const country = String(req.query.country || "").trim();
+  const state = String(req.query.state || "").trim();
+  const city = String(req.query.city || "").trim();
+  const countryCode = String(req.query.countryCode || "").trim();
+  const stateCode = String(req.query.stateCode || "").trim();
+
+  if (!city || !country) {
+    return res.json({ zips: [] });
+  }
+
+  const cacheKey = `${normalizeLoc(country)}|${normalizeLoc(state)}|${normalizeLoc(city)}`;
+  if (zipLookupCache.has(cacheKey)) {
+    return res.json({ zips: zipLookupCache.get(cacheKey) });
+  }
+
+  const collected = new Set();
+
+  try {
+    const isIndia = countryCode.toUpperCase() === "IN" || normalizeLoc(country) === "india";
+    if (isIndia) {
+      try {
+        const resp = await fetch(`https://api.postalpincode.in/postoffice/${encodeURIComponent(city)}`, {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          const offices = Array.isArray(data) ? data[0]?.PostOffice || [] : [];
+          const stateFiltered = state ? offices.filter((o) => stateMatches(o.State, state)) : offices;
+          const matching = stateFiltered.length
+            ? stateFiltered
+            : offices.filter((o) => normalizeLoc(o.District) === normalizeLoc(city));
+          for (const office of matching) {
+            if (office.Pincode) collected.add(String(office.Pincode).trim());
+          }
+        }
+      } catch {
+        // Continue to fallback providers.
+      }
+    }
+
+    if (collected.size === 0 && countryCode && stateCode) {
+      try {
+        const zippoUrl = `https://api.zippopotam.us/${encodeURIComponent(countryCode.toLowerCase())}/${encodeURIComponent(stateCode.toLowerCase())}/${encodeURIComponent(city)}`;
+        const resp = await fetch(zippoUrl, { signal: AbortSignal.timeout(4000) });
+        if (resp.ok) {
+          const data = await resp.json();
+          for (const place of data?.places || []) {
+            if (place["post code"]) collected.add(String(place["post code"]).trim());
+          }
+        }
+      } catch {
+        // Continue to fallback providers.
+      }
+    }
+
+    if (collected.size === 0) {
+      try {
+        const query = [city, state, country].filter(Boolean).join(", ");
+        const nomUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1&limit=20`;
+        const resp = await fetch(nomUrl, {
+          headers: { "User-Agent": "Perfectrans-CTRMS/1.0" },
+          signal: AbortSignal.timeout(4000),
+        });
+        if (resp.ok) {
+          const items = await resp.json();
+          for (const item of Array.isArray(items) ? items : []) {
+            const code = item?.address?.postcode;
+            if (code) collected.add(String(code).trim());
+          }
+        }
+      } catch {
+        // Leave collected empty so user can enter custom ZIP.
+      }
+    }
+  } catch {
+    // Return any partial results.
+  }
+
+  const zips = [...collected].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (zips.length > 0) {
+    if (zipLookupCache.size >= 1000) {
+      const oldestKey = zipLookupCache.keys().next().value;
+      zipLookupCache.delete(oldestKey);
+    }
+    zipLookupCache.set(cacheKey, zips);
+  }
+  res.json({ zips });
+});
+
 /* ------------------------------------------------------------------ */
 /*  Dashboard summary                                                   */
 /* ------------------------------------------------------------------ */

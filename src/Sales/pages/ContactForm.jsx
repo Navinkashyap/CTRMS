@@ -1,29 +1,29 @@
 import { useEffect, useMemo, useState, useRef } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ChevronLeft,
   ChevronDown,
   CircleAlert,
   CircleCheckBig,
 } from "lucide-react";
-import { createContact, getClients, getContact, getDepartments, updateContact } from "../lib/salesApi";
+import {
+  createContact,
+  getClients,
+  getContact,
+  getDepartments,
+  updateContact,
+  getCountries,
+  getStates,
+  getCities,
+} from "../lib/salesApi";
 import { getDesignations } from "../../lib/designationApi";
 import { countryCodes } from "../../lib/countryCodes";
 import TypeSelectionDropdown from "../../components/TypeSelectionDropdown";
 import { resolveDepartmentForDesignation } from "../../lib/designationUtils";
-import {
-  COUNTRY_DATA,
-  findCityName,
-  findCountry,
-  findState,
-  getCitiesForState,
-  getDefaultCity,
-  getDefaultState,
-  getDefaultZip,
-  getStatesForCountry,
-  getZipsForCity,
-  resolveLocationDefaults,
-} from "../../lib/locationData";
+import { resolveLocationFromMasters } from "../../lib/locationData";
+import { useCascadingLocation } from "../lib/useCascadingLocation";
+
+const isActive = (item) => item?.status !== "Inactive";
 
 const byNameAsc = (a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" });
 
@@ -175,10 +175,17 @@ const ContactForm = () => {
   const [searchParams] = useSearchParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = location.state?.returnTo;
 
   const [clients, setClients] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
+  const [locationMasters, setLocationMasters] = useState({
+    countries: [],
+    states: [],
+    cities: [],
+  });
   const [form, setForm] = useState({ ...emptyContact, clientId: searchParams.get("clientId") || "" });
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
@@ -190,22 +197,34 @@ const ContactForm = () => {
       getClients().catch(() => []),
       getDepartments().catch(() => []),
       getDesignations().catch(() => []),
-    ]).then(([clientsData, deptData, desigsData]) => {
+      getCountries().catch(() => []),
+      getStates().catch(() => []),
+      getCities().catch(() => []),
+    ]).then(([clientsData, deptData, desigsData, countries, states, cities]) => {
       setClients(clientsData || []);
       setDepartments((deptData || []).filter((d) => d.status !== "Inactive"));
       setDesignations(desigsData || []);
+      const activeMasters = {
+        countries: (countries || []).filter(isActive),
+        states: (states || []).filter(isActive),
+        cities: (cities || []).filter(isActive),
+      };
+      setLocationMasters(activeMasters);
 
       const paramClientId = searchParams.get("clientId");
       if (paramClientId && clientsData?.length) {
         const found = clientsData.find((c) => c._id === paramClientId);
         if (found) {
           const resolved = found.country
-            ? resolveLocationDefaults({
-                country: found.country,
-                state: found.state,
-                city: found.city,
-                zip: found.zip || found.zipCode,
-              })
+            ? resolveLocationFromMasters(
+                {
+                  country: found.country,
+                  state: found.state,
+                  city: found.city,
+                  zip: found.zip || found.zipCode,
+                },
+                activeMasters
+              )
             : {
                 country: "",
                 state: found.state || "",
@@ -278,12 +297,15 @@ const ContactForm = () => {
     const clientId = e.target.value;
     const client = clients.find((c) => c._id === clientId);
     const resolved = client?.country
-      ? resolveLocationDefaults({
-          country: client.country,
-          state: client.state,
-          city: client.city,
-          zip: client.zip || client.zipCode,
-        })
+      ? resolveLocationFromMasters(
+          {
+            country: client.country,
+            state: client.state,
+            city: client.city,
+            zip: client.zip || client.zipCode,
+          },
+          locationMasters
+        )
       : {
           country: "",
           state: client?.state || "",
@@ -304,94 +326,17 @@ const ContactForm = () => {
     }));
   };
 
-  const countryOptions = useMemo(() => COUNTRY_DATA.map((c) => c.name), []);
-
-  const availableStates = useMemo(
-    () => getStatesForCountry(form.country),
-    [form.country]
-  );
-
-  const stateOptions = useMemo(
-    () => availableStates.map((s) => s.name),
-    [availableStates]
-  );
-
-  const cityOptions = useMemo(
-    () => getCitiesForState(form.country, form.state),
-    [form.country, form.state]
-  );
-
-  const zipOptions = useMemo(
-    () => getZipsForCity(form.city, form.country, form.state),
-    [form.city, form.country, form.state]
-  );
-
-  const handleCountryChange = (val) => {
-    const matched = findCountry(val);
-    if (matched) {
-      const state = getDefaultState(matched.name);
-      const city = getDefaultCity(matched.name, state);
-      const zip = getDefaultZip(city, matched.name, state);
-      setForm((prev) => ({
-        ...prev,
-        country: matched.name,
-        state,
-        city,
-        zip,
-      }));
-      return;
-    }
-    setForm((prev) => ({
-      ...prev,
-      country: val,
-      state: "",
-      city: "",
-      zip: "",
-    }));
-  };
-
-  const handleStateChange = (val) => {
-    const matched = findState(form.country, val);
-    if (matched) {
-      const city = getDefaultCity(form.country, matched.name);
-      const zip = getDefaultZip(city, form.country, matched.name);
-      setForm((prev) => ({
-        ...prev,
-        state: matched.name,
-        city,
-        zip,
-      }));
-      return;
-    }
-    setForm((prev) => ({
-      ...prev,
-      state: val,
-      city: "",
-      zip: "",
-    }));
-  };
-
-  const handleCityChange = (val) => {
-    const matchedCity = findCityName(val, form.country, form.state);
-    if (matchedCity) {
-      const zip = getDefaultZip(matchedCity, form.country, form.state);
-      setForm((prev) => ({
-        ...prev,
-        city: matchedCity,
-        zip,
-      }));
-      return;
-    }
-    setForm((prev) => ({
-      ...prev,
-      city: val,
-      zip: "",
-    }));
-  };
-
-  const handleZipChange = (val) => {
-    updateField("zip", val);
-  };
+  const {
+    countryOptions,
+    availableStates,
+    availableCities,
+    availableZips,
+    loadingZips,
+    handleCountryChange,
+    handleStateChange,
+    handleCityChange,
+    handleZipChange,
+  } = useCascadingLocation({ form, setForm, masters: locationMasters });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -406,14 +351,26 @@ const ContactForm = () => {
         zipCode: form.zip,
         region: form.state,
       };
+      let created = null;
       if (isEdit) {
         await updateContact(id, payload);
         setSuccess("Contact updated successfully!");
       } else {
-        await createContact(payload);
+        created = await createContact(payload);
         setSuccess("Contact created successfully!");
       }
-      setTimeout(() => navigate("/sales/contacts"), 700);
+      setTimeout(() => {
+        if (returnTo) {
+          navigate(returnTo, {
+            state: {
+              restoreProjectDraft: true,
+              ...(created ? { createdContact: created, createdContactId: created._id } : {}),
+            },
+          });
+        } else {
+          navigate("/sales/contacts");
+        }
+      }, 500);
     } catch (err) {
       setError(err.response?.data?.message || "Failed to save contact");
     } finally {
@@ -435,7 +392,7 @@ const ContactForm = () => {
       <div className="flex items-center gap-4">
         <button
           type="button"
-          onClick={() => navigate("/sales/contacts")}
+          onClick={() => navigate(returnTo || "/sales/contacts", returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
           className="w-10 h-10 flex items-center justify-center rounded-2xl bg-white border border-slate-200/80 text-slate-600 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/50 shadow-xs transition-all shrink-0"
           title="Go back"
         >
@@ -695,40 +652,73 @@ const ContactForm = () => {
                 />
               </FormField>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* 1. Country Dropdown */}
                 <FormField label="Country">
-                  <TypeSelectionDropdown
-                    value={form.country}
-                    onChange={handleCountryChange}
-                    options={countryOptions}
-                    placeholder="Type or select country"
-                  />
+                  <SelectField value={form.country} onChange={handleCountryChange}>
+                    <option value="" disabled>Select Country</option>
+                    {countryOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </SelectField>
                 </FormField>
 
+                {/* 2. State Dropdown (populated based on Country); free text when no list exists */}
                 <FormField label="State">
-                  <TypeSelectionDropdown
-                    value={form.state}
-                    onChange={handleStateChange}
-                    options={stateOptions}
-                    placeholder="Type or select state"
-                  />
+                  {availableStates.length > 0 ? (
+                    <SelectField value={form.state} onChange={handleStateChange}>
+                      <option value="" disabled>Select State</option>
+                      {availableStates.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </SelectField>
+                  ) : (
+                    <input
+                      name="state"
+                      type="text"
+                      className={inputClass}
+                      placeholder="State"
+                      value={form.state}
+                      onChange={handleChange}
+                    />
+                  )}
                 </FormField>
 
+                {/* 3. City Dropdown (populated based on State); free text when no list exists */}
                 <FormField label="City">
-                  <TypeSelectionDropdown
-                    value={form.city}
-                    onChange={handleCityChange}
-                    options={cityOptions}
-                    placeholder="Type or select city"
-                  />
+                  {availableCities.length > 0 ? (
+                    <SelectField value={form.city} onChange={handleCityChange}>
+                      <option value="" disabled>Select City</option>
+                      {availableCities.map((cityName) => (
+                        <option key={cityName} value={cityName}>
+                          {cityName}
+                        </option>
+                      ))}
+                    </SelectField>
+                  ) : (
+                    <input
+                      name="city"
+                      type="text"
+                      className={inputClass}
+                      placeholder="City"
+                      value={form.city}
+                      onChange={handleChange}
+                    />
+                  )}
                 </FormField>
 
+                {/* 4. ZIP Code */}
                 <FormField label="ZIP Code">
                   <TypeSelectionDropdown
-                    value={form.zip}
+                    value={form.zip || ""}
                     onChange={handleZipChange}
-                    options={zipOptions}
-                    placeholder="Type or select ZIP code"
+                    options={availableZips}
+                    placeholder={loadingZips ? "Loading ZIP codes..." : "Type or select ZIP code"}
+                    inputClassName={inputClass}
                   />
                 </FormField>
               </div>
@@ -760,7 +750,7 @@ const ContactForm = () => {
           <div className="pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row gap-3 justify-end">
             <button
               type="button"
-              onClick={() => navigate("/sales/contacts")}
+              onClick={() => navigate(returnTo || "/sales/contacts", returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
               className="px-6 py-2.5 bg-white border border-slate-200/90 text-slate-700 hover:border-slate-300 hover:bg-slate-50 rounded-xl text-sm font-bold transition-all shadow-xs"
             >
               Cancel
