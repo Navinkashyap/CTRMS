@@ -5,7 +5,6 @@ import {
   BookUser,
   Briefcase,
   Building2,
-  Clock,
   Layers,
   Plus,
   TrendingUp,
@@ -15,6 +14,20 @@ import {
 import { getClients, getProjects, getSalesSummary } from "../lib/salesApi";
 import { getCurrentUser } from "../../lib/authApi";
 import { hasSalesPermission, isSalesManager } from "../lib/permissions";
+
+const STATS_GRID_COLS = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 md:grid-cols-2",
+  3: "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",
+  4: "grid-cols-1 md:grid-cols-2 lg:grid-cols-4",
+};
+
+const QUICK_ACTIONS_GRID_COLS = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 sm:grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-3",
+  4: "grid-cols-2 lg:grid-cols-4",
+};
 
 const Sparkline = ({ color, data }) => (
   <svg viewBox="0 0 100 30" className="w-16 h-8 overflow-visible" preserveAspectRatio="none">
@@ -70,29 +83,14 @@ export default function SalesDashboard() {
   const projectBreakdown = useMemo(() => {
     const completed = projectsList.filter((p) => p.status === "Completed").length;
     const pending = projectsList.length - completed;
-    const upcomingDeadlines = projectsList
-      .filter((p) => p.deadline && p.status !== "Completed")
-      .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
-      .slice(0, 5);
-    return { completed, pending, upcomingDeadlines };
+    return { completed, pending };
   }, [projectsList]);
 
   const clientBreakdown = useMemo(() => {
     const activeClients = clientsList.filter((c) => ["Active", "Client"].includes(c.status)).length;
     const prospects = clientsList.length - activeClients;
-    const recentClients = [...clientsList]
-      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-      .slice(0, 5);
-    return { activeClients, prospects, recentClients };
+    return { activeClients, prospects };
   }, [clientsList]);
-
-  const recentProjects = useMemo(
-    () =>
-      [...projectsList]
-        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-        .slice(0, 5),
-    [projectsList]
-  );
 
   const stats = [
     hasSalesPermission("clients", "view") && {
@@ -181,12 +179,12 @@ export default function SalesDashboard() {
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-4xl font-black tracking-tight text-slate-900 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 bg-clip-text text-transparent italic">
-            Sales Overview
+          <h1 className="text-4xl font-black tracking-tight text-slate-900 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 bg-clip-text text-transparent italic pr-2">
+            Welcome back, {user?.name || user?.email || "Sales Manager"}
           </h1>
           <p className="text-slate-500 font-medium flex items-center gap-2 text-sm">
             <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
-            Welcome back, {user?.name || user?.email} — real-time overview of your accounts and pipeline.
+            Sales Manager
           </p>
         </div>
 
@@ -203,8 +201,9 @@ export default function SalesDashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat, i) => (
+      {stats.length > 0 && (
+        <div className={`grid ${STATS_GRID_COLS[Math.min(stats.length, 4)]} gap-6`}>
+          {stats.map((stat, i) => (
           <div
             key={i}
             onClick={() => navigate(stat.path)}
@@ -270,11 +269,12 @@ export default function SalesDashboard() {
             </div>
           </div>
         ))}
-      </div>
+        </div>
+      )}
 
       {/* Quick Actions Grid */}
       {quickActions.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className={`grid ${QUICK_ACTIONS_GRID_COLS[Math.min(quickActions.length, 4)]} gap-6`}>
           {quickActions.map((action, i) => (
             <button
               key={i}
@@ -292,182 +292,6 @@ export default function SalesDashboard() {
           ))}
         </div>
       )}
-
-      {/* Lower Analytics & Activity Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Upcoming Deadlines + Recent Projects */}
-        <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Upcoming Deadlines */}
-          {hasSalesPermission("projects", "view") && (
-            <div className="bg-white/90 backdrop-blur-2xl rounded-[3rem] border border-white shadow-2xl shadow-slate-200/60 p-8 relative overflow-hidden">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-inner">
-                  <Clock className="w-5 h-5" />
-                </div>
-                <h3 className="text-xl font-black text-slate-900 tracking-tight italic">
-                  Upcoming Deadlines
-                </h3>
-              </div>
-              {projectBreakdown.upcomingDeadlines.length === 0 ? (
-                <p className="text-sm font-bold text-slate-400 text-center py-6">
-                  No upcoming project deadlines.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {projectBreakdown.upcomingDeadlines.map((p) => {
-                    const date = new Date(p.deadline);
-                    const isOverdue = date < new Date();
-                    return (
-                      <div
-                        key={p._id}
-                        onClick={() => navigate(`/sales/projects/view/${p._id}`)}
-                        className="flex justify-between items-center p-4 bg-slate-50/70 rounded-2xl border border-slate-100 hover:bg-white hover:shadow-lg hover:shadow-amber-100/60 transition-all cursor-pointer"
-                      >
-                        <div className="min-w-0 pr-3">
-                          <p className="text-sm font-black text-slate-800 truncate">
-                            {p.projectName || p.projectId}
-                          </p>
-                          <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest mt-1">
-                            Due: {date.toLocaleDateString()}
-                          </p>
-                        </div>
-                        <span
-                          className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
-                            isOverdue
-                              ? "bg-rose-100 text-rose-600"
-                              : "bg-amber-100 text-amber-600"
-                          }`}
-                        >
-                          {isOverdue ? "Overdue" : "Upcoming"}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Recent Projects */}
-          {hasSalesPermission("projects", "view") && (
-            <div className="bg-white/90 backdrop-blur-2xl rounded-[3rem] border border-white shadow-2xl shadow-slate-200/60 p-8 relative overflow-hidden">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 bg-indigo-100 text-indigo-600 rounded-2xl shadow-inner">
-                    <Layers className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-xl font-black text-slate-900 tracking-tight italic">
-                    Recent Projects
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate("/sales/projects")}
-                  className="text-indigo-600 text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1.5 bg-indigo-50 rounded-xl hover:bg-slate-900 hover:text-white transition-all cursor-pointer"
-                >
-                  View All
-                </button>
-              </div>
-              {recentProjects.length === 0 ? (
-                <p className="text-sm font-bold text-slate-400 text-center py-6">
-                  No projects created yet.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {recentProjects.map((p) => (
-                    <div
-                      key={p._id}
-                      onClick={() => navigate(`/sales/projects/view/${p._id}`)}
-                      className="flex justify-between items-center p-4 bg-slate-50/70 rounded-2xl border border-slate-100 hover:bg-white hover:shadow-lg hover:shadow-indigo-100/60 transition-all cursor-pointer"
-                    >
-                      <div className="min-w-0 pr-3">
-                        <p className="text-sm font-black text-slate-800 truncate">
-                          {p.projectName || p.projectId}
-                        </p>
-                        <p className="text-[11px] font-bold text-slate-500 mt-0.5 truncate">
-                          {p.client?.name || p.projectId || "Client Project"}
-                        </p>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-600 shrink-0">
-                        {p.status || "Not Started"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Recent Clients (Dark Card matching Admin Top Clients) */}
-        {hasSalesPermission("clients", "view") && (
-          <div className="bg-[#1a1c31] backdrop-blur-2xl rounded-[3rem] border border-white/5 shadow-[0_20px_50px_rgba(0,0,0,0.3)] p-8 relative overflow-hidden group">
-            <div className="absolute -top-24 -right-24 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl group-hover:bg-cyan-500/20 transition-colors duration-1000" />
-            <div className="relative z-10">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 bg-cyan-500/20 text-cyan-400 rounded-2xl border border-cyan-500/20 shadow-inner">
-                    <Users className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-xl font-black text-white tracking-tight italic">
-                    Recent Clients
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate("/sales/clients")}
-                  className="text-cyan-300 text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1.5 bg-white/5 rounded-xl hover:bg-white/15 transition-all cursor-pointer"
-                >
-                  View All
-                </button>
-              </div>
-
-              {clientBreakdown.recentClients.length === 0 ? (
-                <p className="text-sm font-bold text-slate-400 text-center py-6">
-                  No client data available.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {clientBreakdown.recentClients.map((client, i) => (
-                    <div
-                      key={client._id || i}
-                      onClick={() => navigate(`/sales/clients/view/${client._id}`)}
-                      className="flex items-center justify-between group/item p-3 rounded-2xl hover:bg-white/5 transition-all cursor-pointer border border-transparent hover:border-white/10"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shadow-lg shrink-0 ${
-                            i === 0
-                              ? "bg-amber-400 text-amber-900"
-                              : i === 1
-                              ? "bg-slate-300 text-slate-800"
-                              : i === 2
-                              ? "bg-orange-300 text-orange-900"
-                              : "bg-slate-800 text-slate-300"
-                          }`}
-                        >
-                          #{i + 1}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-black text-slate-200 group-hover/item:text-cyan-400 transition-colors truncate">
-                            {client.name || "Unknown Client"}
-                          </p>
-                          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-0.5 truncate">
-                            {client.domain || client.country || "Client"}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold uppercase tracking-wider shrink-0 ml-2">
-                        {client.status || "Client"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   );
 }

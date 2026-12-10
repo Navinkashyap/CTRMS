@@ -64,7 +64,7 @@ const writeClipboard = async (text) => {
   }
 };
 
-export const EmailBar = ({ sel, rows, getEmail }) => {
+export const EmailBar = ({ sel, rows, getEmail, allCount }) => {
   const [message, setMessage] = useState("");
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -83,7 +83,8 @@ export const EmailBar = ({ sel, rows, getEmail }) => {
     timer.current = setTimeout(() => setMessage(""), 2500);
   };
 
-  const label = sel.count > 0 ? `Copy ${sel.count} selected email${sel.count > 1 ? "s" : ""}` : `Copy all emails (${emailsFor(rows).length})`;
+  const totalCount = allCount ?? emailsFor(rows).length;
+  const label = sel.count > 0 ? `Copy ${sel.count} selected email${sel.count > 1 ? "s" : ""}` : `Copy all emails (${totalCount})`;
 
   return (
     <div className="flex flex-wrap items-center gap-3 px-1">

@@ -24,6 +24,7 @@ import { contactName } from "../lib/format";
 import { EmailBar, SelectAllTh, SelectTd } from "../../components/EmailSelect";
 import { useRowSelection } from "../../lib/useRowSelection";
 import { usePersistentState } from "../../lib/usePersistentState";
+import { useColumnOrder } from "../lib/useColumnOrder";
 
 const allColumns = [
   { id: "fullName", label: "Full Name" },
@@ -33,6 +34,17 @@ const allColumns = [
   { id: "designation", label: "Designation" },
   { id: "department", label: "Department" },
 ];
+
+const DEFAULT_COLUMN_ORDER = ["fullName", "countryCode", "phone", "email", "designation", "department"];
+
+const COLUMN_LABELS = {
+  fullName: "Full Name",
+  countryCode: "Country Code",
+  phone: "Phone",
+  email: "Email",
+  designation: "Designation",
+  department: "Department",
+};
 
 export default function ContactList() {
   const navigate = useNavigate();
@@ -111,6 +123,16 @@ export default function ContactList() {
     key: "fullName",
     direction: "asc",
   });
+
+  const { columnOrder, getDragHeaderProps } = useColumnOrder(
+    "salesContactListColumnOrder",
+    DEFAULT_COLUMN_ORDER
+  );
+
+  const orderedVisibleColumns = useMemo(
+    () => columnOrder.filter((id) => visibleColumns.includes(id)),
+    [columnOrder, visibleColumns]
+  );
 
   const requestSort = (key) => {
     let direction = "asc";
@@ -204,14 +226,16 @@ export default function ContactList() {
 
   const renderSortableHeader = (id, label) => {
     const isSorted = sortConfig.key === id;
+    const { dragClassName, ...dragProps } = getDragHeaderProps(id);
     return (
       <th
         key={id}
+        {...dragProps}
         onClick={() => requestSort(id)}
-        className="px-6 py-4 font-semibold text-slate-500 text-xs uppercase tracking-wider cursor-pointer select-none group/th hover:text-indigo-600 transition-colors"
-        title={`Sort by ${label}`}
+        className={`px-6 py-4 font-semibold text-slate-500 text-xs uppercase tracking-wider select-none group/th hover:text-indigo-600 transition-colors ${dragClassName}`}
+        title={`Sort or drag to reorder ${label}`}
       >
-        <div className="inline-flex items-center gap-1.5">
+        <div className="inline-flex items-center gap-1.5 cursor-pointer">
           <span>{label}</span>
           <span
             className={`transition-all duration-200 ${
@@ -231,6 +255,62 @@ export default function ContactList() {
         </div>
       </th>
     );
+  };
+
+  const renderContactCell = (contact, colId) => {
+    switch (colId) {
+      case "fullName":
+        return (
+          <td key={colId} className="px-6 py-4">
+            <div
+              className="flex items-center gap-3 cursor-pointer"
+              onClick={() => handleView(contact)}
+            >
+              <div className="w-9 h-9 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-sm font-semibold text-indigo-600 shrink-0">
+                {(contact.firstName?.charAt(0) || "").toUpperCase()}
+                {(contact.lastName?.charAt(0) || "").toUpperCase()}
+              </div>
+              <span className="font-semibold text-slate-900 capitalize group-hover:text-indigo-600 transition-colors hover:underline">
+                {contact.firstName} {contact.lastName}
+              </span>
+            </div>
+          </td>
+        );
+      case "countryCode":
+        return <td key={colId} className="px-6 py-4 text-slate-600">{contact.countryCode || "—"}</td>;
+      case "phone":
+        return (
+          <td key={colId} className="px-6 py-4">
+            <div className="flex items-center gap-2 text-slate-600 tabular-nums">
+              <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              {contact.phone || <span className="text-slate-400">—</span>}
+            </div>
+          </td>
+        );
+      case "email":
+        return (
+          <td key={colId} className="px-6 py-4">
+            <div className="flex items-center gap-2 text-slate-600">
+              <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              {contact.email || "—"}
+            </div>
+          </td>
+        );
+      case "designation":
+        return (
+          <td key={colId} className="px-6 py-4">
+            <span className="font-medium text-slate-700">{contact.designation || "—"}</span>
+          </td>
+        );
+      case "department":
+        return (
+          <td key={colId} className="px-6 py-4">
+            <span className="font-medium text-slate-700">{contact.department || "—"}</span>
+          </td>
+        );
+      default:
+        return null;
+    }
   };
 
   const canEdit = hasSalesPermission("contacts", "edit");
@@ -314,12 +394,7 @@ export default function ContactList() {
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
                   <SelectAllTh sel={sel} />
-                  {visibleColumns.includes("fullName") && renderSortableHeader("fullName", "Full Name")}
-                  {visibleColumns.includes("countryCode") && renderSortableHeader("countryCode", "Country Code")}
-                  {visibleColumns.includes("phone") && renderSortableHeader("phone", "Phone")}
-                  {visibleColumns.includes("email") && renderSortableHeader("email", "Email")}
-                  {visibleColumns.includes("designation") && renderSortableHeader("designation", "Designation")}
-                  {visibleColumns.includes("department") && renderSortableHeader("department", "Department")}
+                  {orderedVisibleColumns.map((id) => renderSortableHeader(id, COLUMN_LABELS[id] || id))}
                   {showActions && (
                     <th className="px-6 py-4 font-semibold text-slate-500 text-xs uppercase tracking-wider text-center border-l border-slate-100">
                       Action
@@ -330,7 +405,7 @@ export default function ContactList() {
               <tbody className="divide-y divide-slate-100/80">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={visibleColumns.length + (showActions ? 2 : 1)} className="px-8 py-16 text-center">
+                    <td colSpan={orderedVisibleColumns.length + (showActions ? 2 : 1)} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <Loader2 className="w-10 h-10 animate-spin text-indigo-500" />
                         <p className="font-medium text-slate-500">Loading contacts...</p>
@@ -339,7 +414,7 @@ export default function ContactList() {
                   </tr>
                 ) : filteredContacts.length === 0 ? (
                   <tr>
-                    <td colSpan={visibleColumns.length + (showActions ? 2 : 1)} className="px-8 py-16 text-center">
+                    <td colSpan={orderedVisibleColumns.length + (showActions ? 2 : 1)} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <Search className="w-12 h-12 text-slate-200" />
                         <p className="font-medium text-slate-500">No contacts found matching your search.</p>
@@ -350,51 +425,7 @@ export default function ContactList() {
                   filteredContacts.map((contact) => (
                     <tr key={contact._id} className="group hover:bg-slate-50/50 transition-colors">
                       <SelectTd sel={sel} id={contact._id} />
-                      {visibleColumns.includes("fullName") && (
-                        <td className="px-6 py-4">
-                          <div
-                            className="flex items-center gap-3 cursor-pointer"
-                            onClick={() => handleView(contact)}
-                          >
-                            <div className="w-9 h-9 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-sm font-semibold text-indigo-600 shrink-0">
-                              {(contact.firstName?.charAt(0) || "").toUpperCase()}
-                              {(contact.lastName?.charAt(0) || "").toUpperCase()}
-                            </div>
-                            <span className="font-semibold text-slate-900 capitalize group-hover:text-indigo-600 transition-colors hover:underline">
-                              {contact.firstName} {contact.lastName}
-                            </span>
-                          </div>
-                        </td>
-                      )}
-                      {visibleColumns.includes("countryCode") && (
-                        <td className="px-6 py-4 text-slate-600">{contact.countryCode || "—"}</td>
-                      )}
-                      {visibleColumns.includes("phone") && (
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2 text-slate-600 tabular-nums">
-                            <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            {contact.phone || <span className="text-slate-400">—</span>}
-                          </div>
-                        </td>
-                      )}
-                      {visibleColumns.includes("email") && (
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2 text-slate-600">
-                            <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            {contact.email || "—"}
-                          </div>
-                        </td>
-                      )}
-                      {visibleColumns.includes("designation") && (
-                        <td className="px-6 py-4">
-                          <span className="font-medium text-slate-700">{contact.designation || "—"}</span>
-                        </td>
-                      )}
-                      {visibleColumns.includes("department") && (
-                        <td className="px-6 py-4">
-                          <span className="font-medium text-slate-700">{contact.department || "—"}</span>
-                        </td>
-                      )}
+                      {orderedVisibleColumns.map((id) => renderContactCell(contact, id))}
 
                       {showActions && (
                         <td className="px-6 py-4 text-center bg-white group-hover:bg-slate-50 transition-colors border-l border-slate-100">

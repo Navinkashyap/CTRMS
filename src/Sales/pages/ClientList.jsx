@@ -24,6 +24,7 @@ import { formatPhone, stripMem } from "../lib/format";
 import { EmailBar, SelectAllTh, SelectTd } from "../../components/EmailSelect";
 import { useRowSelection } from "../../lib/useRowSelection";
 import { usePersistentState } from "../../lib/usePersistentState";
+import { useColumnOrder } from "../lib/useColumnOrder";
 
 const allColumns = [
   { id: "domain", label: "Domain" },
@@ -54,6 +55,28 @@ const DEFAULT_VISIBLE_COLUMNS = [
   "registrationDate",
 ];
 
+const DEFAULT_COLUMN_ORDER = [
+  "membershipCode",
+  "domain",
+  "status",
+  "membership",
+  "name",
+  "website",
+  "email",
+  "phone",
+  "address",
+  "city",
+  "country",
+  "currency",
+  "registrationDate",
+  "createdBy",
+];
+
+const COLUMN_LABELS = {
+  membershipCode: "Client Code",
+  ...Object.fromEntries(allColumns.map((c) => [c.id, c.label])),
+};
+
 export default function ClientList() {
   const navigate = useNavigate();
   const [clients, setClients] = useState([]);
@@ -79,6 +102,16 @@ export default function ClientList() {
   const [tempVisibleColumns, setTempVisibleColumns] = useState(visibleColumns);
 
   const [sortConfig, setSortConfig] = usePersistentState("sales.clients.sort", { key: "name", direction: "asc" });
+
+  const { columnOrder, getDragHeaderProps } = useColumnOrder(
+    "salesClientListColumnOrder",
+    DEFAULT_COLUMN_ORDER
+  );
+
+  const orderedVisibleColumns = useMemo(
+    () => columnOrder.filter((id) => id === "membershipCode" || visibleColumns.includes(id)),
+    [columnOrder, visibleColumns]
+  );
 
   // Manual column widths (px), keyed by column id — persisted across refreshes.
   const [colWidths, setColWidths] = useState(() => {
@@ -250,12 +283,14 @@ export default function ClientList() {
 
   const renderSortableHeader = (id, label) => {
     const isSorted = sortConfig.key === id;
+    const { dragClassName, ...dragProps } = getDragHeaderProps(id);
     return (
       <th
         key={id}
+        {...dragProps}
         style={colWidths[id] ? { width: `${colWidths[id]}px`, minWidth: `${colWidths[id]}px`, maxWidth: `${colWidths[id]}px` } : undefined}
-        className="relative px-4 py-3 font-semibold text-slate-500 text-xs uppercase tracking-wider hover:bg-slate-100/50 transition-colors select-none group/th hover:text-indigo-600"
-        title={`Sort by ${label}`}
+        className={`relative px-4 py-3 font-semibold text-slate-500 text-xs uppercase tracking-wider hover:bg-slate-100/50 transition-colors select-none group/th hover:text-indigo-600 ${dragClassName}`}
+        title={`Sort or drag to reorder ${label}`}
       >
         <div className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden cursor-pointer" onClick={() => requestSort(id)}>
           <span className="truncate">{label}</span>
@@ -268,12 +303,152 @@ export default function ClientList() {
           </span>
         </div>
         <div
+          data-resize-handle
           onMouseDown={(e) => startResize(e, id)}
           onClick={(e) => e.stopPropagation()}
           className="absolute top-0 right-0 h-full w-2 cursor-col-resize hover:bg-indigo-200/60 active:bg-indigo-300"
         />
       </th>
     );
+  };
+
+  const renderClientCell = (client, colId) => {
+    switch (colId) {
+      case "membershipCode":
+        return (
+          <td key={colId} className="px-4 py-3">
+            <span className="text-slate-400 font-medium text-sm">
+              {stripMem(client.membershipCode) || "-"}
+            </span>
+          </td>
+        );
+      case "domain":
+        return (
+          <td key={colId} className="px-4 py-3">
+            <div className="flex items-center gap-2">
+              <div
+                className={`w-1.5 h-1.5 rounded-full ${["Active", "Client"].includes(client.status)
+                  ? "bg-indigo-500"
+                  : ["Onboarding", "Prospect Warm"].includes(client.status)
+                    ? "bg-amber-400"
+                    : client.status === "Prospect Cold"
+                      ? "bg-blue-400"
+                      : "bg-slate-300"
+                  }`}
+              />
+              <span className="font-medium text-slate-700">
+                {client.domain || "NA"}
+              </span>
+            </div>
+          </td>
+        );
+      case "status":
+        return (
+          <td key={colId} className="px-4 py-3">
+            <span
+              className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${["Active", "Client"].includes(client.status)
+                ? "text-emerald-700 bg-emerald-50 border border-emerald-200/60"
+                : ["Onboarding", "Prospect Warm"].includes(client.status)
+                  ? "text-amber-700 bg-amber-50 border border-amber-200/60"
+                  : client.status === "Prospect Cold"
+                    ? "text-blue-700 bg-blue-50 border border-blue-200/60"
+                    : "text-slate-600 bg-slate-50 border border-slate-200"
+                }`}
+            >
+              {client.status}
+            </span>
+          </td>
+        );
+      case "membership":
+        return (
+          <td key={colId} className="px-4 py-3">
+            <div className="flex flex-wrap gap-1">
+              {Array.isArray(client.membership) && client.membership.length > 0 ? (
+                client.membership.map((m, i) => (
+                  <span key={i} className="font-medium text-slate-700 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded text-[10px] whitespace-nowrap">
+                    {m}
+                  </span>
+                ))
+              ) : (
+                <span className="font-medium text-slate-700 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded text-[10px]">
+                  {client.membership || "PROZ"}
+                </span>
+              )}
+            </div>
+          </td>
+        );
+      case "name":
+        return (
+          <td key={colId} className="px-4 py-3">
+            <div className="flex flex-col">
+              <button
+                type="button"
+                onClick={() => navigate(`/sales/clients/view/${client._id}`, { state: { client } })}
+                className="text-left font-semibold text-slate-900 hover:text-indigo-600 hover:underline transition-colors cursor-pointer"
+              >
+                {client.name}
+              </button>
+            </div>
+          </td>
+        );
+      case "website":
+        return (
+          <td key={colId} className="px-4 py-3 text-blue-600 truncate max-w-[150px]">
+            {client.website ? (
+              <a href={client.website} target="_blank" rel="noreferrer" className="hover:underline">
+                {client.website}
+              </a>
+            ) : (
+              <span className="text-slate-400">-</span>
+            )}
+          </td>
+        );
+      case "email":
+        return (
+          <td key={colId} className="px-4 py-3 text-slate-600 truncate" title={client.email || ""}>
+            {client.email || "-"}
+          </td>
+        );
+      case "phone":
+        return (
+          <td key={colId} className="px-4 py-3 text-slate-600">
+            {formatPhone(client.countryCode || client.phoneCode, client.phone) || "-"}
+          </td>
+        );
+      case "address":
+        return (
+          <td key={colId} className="px-4 py-3 text-slate-600 max-w-[200px] truncate" title={client.address}>
+            {client.address || "-"}
+          </td>
+        );
+      case "city":
+        return <td key={colId} className="px-4 py-3 text-slate-600">{client.city || "-"}</td>;
+      case "country":
+        return <td key={colId} className="px-4 py-3 text-slate-600 font-medium">{client.country || "-"}</td>;
+      case "currency":
+        return (
+          <td key={colId} className="px-4 py-3">
+            <span className="font-medium text-slate-700 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded text-xs">
+              {client.currency || "USD"}
+            </span>
+          </td>
+        );
+      case "registrationDate":
+        return <td key={colId} className="px-4 py-3 text-slate-500">{client.registrationDate || "-"}</td>;
+      case "createdBy":
+        return (
+          <td key={colId} className="px-4 py-3">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-xs font-semibold text-indigo-600">
+                {client.createdBy?.charAt(0).toUpperCase() || "S"}
+              </div>
+              <span className="font-medium text-slate-700 text-sm whitespace-nowrap">{client.createdBy || "System Admin"}</span>
+            </div>
+          </td>
+        );
+      default:
+        return null;
+    }
   };
 
   const sel = useRowSelection(sortedAndFilteredClients);
@@ -346,7 +521,12 @@ export default function ClientList() {
           </div>
         )}
 
-        <EmailBar sel={sel} rows={sortedAndFilteredClients} getEmail={(r) => r.email} />
+        <EmailBar
+          sel={sel}
+          rows={sortedAndFilteredClients}
+          getEmail={(r) => r.email}
+          allCount={sortedAndFilteredClients.length}
+        />
 
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative">
           <div className="overflow-auto max-h-[calc(100vh-225px)] custom-scrollbarThin">
@@ -354,27 +534,14 @@ export default function ClientList() {
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
                   <SelectAllTh sel={sel} />
-                  {renderSortableHeader("membershipCode", "Client Code")}
-                  {visibleColumns.includes("domain") && renderSortableHeader("domain", "Domain")}
-                  {visibleColumns.includes("status") && renderSortableHeader("status", "Status")}
-                  {visibleColumns.includes("membership") && renderSortableHeader("membership", "Membership")}
-                  {visibleColumns.includes("name") && renderSortableHeader("name", "Name")}
-                  {visibleColumns.includes("website") && renderSortableHeader("website", "Website")}
-                  {visibleColumns.includes("email") && renderSortableHeader("email", "Email")}
-                  {visibleColumns.includes("phone") && renderSortableHeader("phone", "Phone")}
-                  {visibleColumns.includes("address") && renderSortableHeader("address", "Address")}
-                  {visibleColumns.includes("city") && renderSortableHeader("city", "City")}
-                  {visibleColumns.includes("country") && renderSortableHeader("country", "Country")}
-                  {visibleColumns.includes("currency") && renderSortableHeader("currency", "Currency")}
-                  {visibleColumns.includes("registrationDate") && renderSortableHeader("registrationDate", "Date of Registration")}
-                  {visibleColumns.includes("createdBy") && renderSortableHeader("createdBy", "Added By")}
+                  {orderedVisibleColumns.map((id) => renderSortableHeader(id, COLUMN_LABELS[id] || id))}
                   <th className="px-4 py-3 font-semibold text-slate-500 text-xs uppercase tracking-wider text-center border-l border-slate-100">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100/80">
                 {loading && (
                   <tr>
-                    <td colSpan={visibleColumns.length + 3} className="px-8 py-16 text-center">
+                    <td colSpan={orderedVisibleColumns.length + 2} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <LoaderCircle className="w-10 h-10 animate-spin text-indigo-500" />
                         <p className="font-medium text-slate-500">Loading clients...</p>
@@ -385,7 +552,7 @@ export default function ClientList() {
 
                 {!loading && sortedAndFilteredClients.length === 0 && (
                   <tr>
-                    <td colSpan={visibleColumns.length + 3} className="px-8 py-16 text-center">
+                    <td colSpan={orderedVisibleColumns.length + 2} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <Search className="w-12 h-12 text-slate-200" />
                         <p className="font-medium text-slate-500">No clients found matching your search.</p>
@@ -397,114 +564,7 @@ export default function ClientList() {
                 {!loading && sortedAndFilteredClients.map((client) => (
                   <tr key={client._id} className="group hover:bg-slate-50/50 transition-colors">
                     <SelectTd sel={sel} id={client._id} />
-                    <td className="px-4 py-3">
-                      <span className="text-slate-400 font-medium text-sm">
-                        {stripMem(client.membershipCode) || "-"}
-                      </span>
-                    </td>
-                    {visibleColumns.includes("domain") && (
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <div
-                            className={`w-1.5 h-1.5 rounded-full ${["Active", "Client"].includes(client.status)
-                              ? "bg-indigo-500"
-                              : ["Onboarding", "Prospect Warm"].includes(client.status)
-                                ? "bg-amber-400"
-                                : client.status === "Prospect Cold"
-                                  ? "bg-blue-400"
-                                  : "bg-slate-300"
-                              }`}
-                          />
-                          <span className="font-medium text-slate-700">
-                            {client.domain || "NA"}
-                          </span>
-                        </div>
-                      </td>
-                    )}
-                    {visibleColumns.includes("status") && (
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${["Active", "Client"].includes(client.status)
-                            ? "text-emerald-700 bg-emerald-50 border border-emerald-200/60"
-                            : ["Onboarding", "Prospect Warm"].includes(client.status)
-                              ? "text-amber-700 bg-amber-50 border border-amber-200/60"
-                              : client.status === "Prospect Cold"
-                                ? "text-blue-700 bg-blue-50 border border-blue-200/60"
-                                : "text-slate-600 bg-slate-50 border border-slate-200"
-                            }`}
-                        >
-                          {client.status}
-                        </span>
-                      </td>
-                    )}
-                    {visibleColumns.includes("membership") && (
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {Array.isArray(client.membership) && client.membership.length > 0 ? (
-                            client.membership.map((m, i) => (
-                              <span key={i} className="font-medium text-slate-700 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded text-[10px] whitespace-nowrap">
-                                {m}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="font-medium text-slate-700 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded text-[10px]">
-                              {client.membership || "PROZ"}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                    {visibleColumns.includes("name") && (
-                      <td className="px-4 py-3">
-                        <div className="flex flex-col">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/sales/clients/view/${client._id}`, { state: { client } })}
-                            className="text-left font-semibold text-slate-900 hover:text-indigo-600 hover:underline transition-colors cursor-pointer"
-                          >
-                            {client.name}
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                    {visibleColumns.includes("website") && (
-                      <td className="px-4 py-3 text-blue-600 truncate max-w-[150px]">
-                        {client.website ? (
-                          <a href={client.website} target="_blank" rel="noreferrer" className="hover:underline">
-                            {client.website}
-                          </a>
-                        ) : (
-                          <span className="text-slate-400">-</span>
-                        )}
-                      </td>
-                    )}
-                    {visibleColumns.includes("email") && <td className="px-4 py-3 text-slate-600 truncate" title={client.email || ""}>{client.email || "-"}</td>}
-                    {visibleColumns.includes("phone") && (
-                      <td className="px-4 py-3 text-slate-600">
-                        {formatPhone(client.countryCode || client.phoneCode, client.phone) || "-"}
-                      </td>
-                    )}
-                    {visibleColumns.includes("address") && <td className="px-4 py-3 text-slate-600 max-w-[200px] truncate" title={client.address}>{client.address || "-"}</td>}
-                    {visibleColumns.includes("city") && <td className="px-4 py-3 text-slate-600">{client.city || "-"}</td>}
-                    {visibleColumns.includes("country") && <td className="px-4 py-3 text-slate-600 font-medium">{client.country || "-"}</td>}
-                    {visibleColumns.includes("currency") && (
-                      <td className="px-4 py-3">
-                        <span className="font-medium text-slate-700 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded text-xs">
-                          {client.currency || "USD"}
-                        </span>
-                      </td>
-                    )}
-                    {visibleColumns.includes("registrationDate") && <td className="px-4 py-3 text-slate-500">{client.registrationDate || "-"}</td>}
-                    {visibleColumns.includes("createdBy") && (
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-xs font-semibold text-indigo-600">
-                            {client.createdBy?.charAt(0).toUpperCase() || "S"}
-                          </div>
-                          <span className="font-medium text-slate-700 text-sm whitespace-nowrap">{client.createdBy || "System Admin"}</span>
-                        </div>
-                      </td>
-                    )}
+                    {orderedVisibleColumns.map((id) => renderClientCell(client, id))}
 
                     <td className="px-4 py-3 text-center bg-white group-hover:bg-slate-50 transition-colors border-l border-slate-100">
                       <div className="relative flex justify-center" onClick={(e) => e.stopPropagation()}>
