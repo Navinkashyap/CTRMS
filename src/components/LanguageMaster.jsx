@@ -5,7 +5,7 @@ import { usePersistentState } from '../lib/usePersistentState';
 // The Language and Mother Tongue masters are the same record (name, ISO/locale
 // codes, status) and are kept in sync by the API, so both pages render this one
 // component. `api` = { list, create, update, remove }; `labels` names the entity.
-export default function LanguageMaster({ api, labels }) {
+export default function LanguageMaster({ api, labels, showIso639_1 = true }) {
   const { title, tagline, singular, plural, placeholder, Icon } = labels;
   const [languages, setLanguages] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -48,7 +48,7 @@ export default function LanguageMaster({ api, labels }) {
     const query = searchQuery.trim().toLowerCase();
     const result = languages.filter(l =>
       (l.name || '').toLowerCase().includes(query) ||
-      (l.iso639_1 && l.iso639_1.toLowerCase().includes(query)) ||
+      (showIso639_1 && l.iso639_1 && l.iso639_1.toLowerCase().includes(query)) ||
       (l.twoLetterCode && l.twoLetterCode.toLowerCase().includes(query)) ||
       (l.threeLetterCode && l.threeLetterCode.toLowerCase().includes(query)) ||
       (l.localeCode && l.localeCode.toLowerCase().includes(query))
@@ -62,7 +62,7 @@ export default function LanguageMaster({ api, labels }) {
       const cmp = aVal.localeCompare(bVal, undefined, { numeric: true, sensitivity: 'base' });
       return sortConfig.direction === 'asc' ? cmp : -cmp;
     });
-  }, [languages, searchQuery, sortConfig]);
+  }, [languages, searchQuery, sortConfig, showIso639_1]);
 
   const showNotification = (msg) => {
     setNotification(msg);
@@ -202,7 +202,7 @@ export default function LanguageMaster({ api, labels }) {
 
                     return [
                       renderSortableHeader('name', singular),
-                      renderSortableHeader('iso639_1', 'ISO639-1'),
+                      showIso639_1 ? renderSortableHeader('iso639_1', 'ISO639-1') : null,
                       renderSortableHeader('twoLetterCode', 'Two Letter Code'),
                       renderSortableHeader('threeLetterCode', 'Three Letter Code'),
                       renderSortableHeader('localeCode', 'Locale Code'),
@@ -230,11 +230,13 @@ export default function LanguageMaster({ api, labels }) {
                         <span className="font-bold text-slate-800 group-hover:text-blue-700 transition-colors tracking-tight">{lang.name}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-5">
-                      <span className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs font-semibold font-mono border border-slate-200">
-                        {lang.iso639_1 || '-'}
-                      </span>
-                    </td>
+                    {showIso639_1 && (
+                      <td className="px-6 py-5">
+                        <span className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs font-semibold font-mono border border-slate-200">
+                          {lang.iso639_1 || '-'}
+                        </span>
+                      </td>
+                    )}
                     <td className="px-6 py-5">
                       <span className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs font-semibold font-mono border border-slate-200">
                         {lang.twoLetterCode || '-'}
@@ -319,15 +321,17 @@ export default function LanguageMaster({ api, labels }) {
                     />
                   </div>
 
-                  <div className="space-y-2 group">
-                    <label className="text-xs font-black text-slate-600 uppercase tracking-widest pl-1">ISO639-1</label>
-                    <input
-                      type="text"
-                      className="w-full px-5 py-3 bg-slate-50 border border-transparent rounded-2xl focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none text-[15px] font-bold"
-                      value={formData.iso639_1} onChange={(e) => setFormData({ ...formData, iso639_1: e.target.value })}
-                      placeholder="e.g. fr"
-                    />
-                  </div>
+                  {showIso639_1 && (
+                    <div className="space-y-2 group">
+                      <label className="text-xs font-black text-slate-600 uppercase tracking-widest pl-1">ISO639-1</label>
+                      <input
+                        type="text"
+                        className="w-full px-5 py-3 bg-slate-50 border border-transparent rounded-2xl focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none text-[15px] font-bold"
+                        value={formData.iso639_1} onChange={(e) => setFormData({ ...formData, iso639_1: e.target.value })}
+                        placeholder="e.g. fr"
+                      />
+                    </div>
+                  )}
 
                   <div className="space-y-2 group">
                     <label className="text-xs font-black text-slate-600 uppercase tracking-widest pl-1">Two Letter Code</label>

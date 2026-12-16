@@ -15,5 +15,5 @@ const labels = {
 };
 
 export default function Languages() {
-  return <LanguageMaster api={api} labels={labels} />;
+  return <LanguageMaster api={api} labels={labels} showIso639_1={false} />;
 }
