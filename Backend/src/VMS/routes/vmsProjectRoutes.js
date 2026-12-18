@@ -2,7 +2,9 @@ import express from "express";
 import mongoose from "mongoose";
 import VMSProject from "../models/VMSProject.js";
 import vmsAuth from "../middleware/vmsAuth.js";
-import { flagAdminProjectPmStatus, syncAdminProjectStatus, syncAdminProjectDeliverables } from "../utils/adminProjectSync.js";
+import Job from "../../models/Job.js";
+import { pmProjectStatus } from "../../utils/workflowStatus.js";
+import { flagAdminProjectPmStatus, flagAdminProjectPmDelivery, syncAdminProjectDeliverables } from "../utils/adminProjectSync.js";
 import { createS3Uploader, uploadedFileUrl } from "../../utils/s3Upload.js";
 
 const router = express.Router();
@@ -18,6 +20,24 @@ const formatBytes = (bytes) => {
   return `${parseFloat((bytes / 1024 ** i).toFixed(1))} ${sizes[i]}`;
 };
 
+// Adds each project's workflow status, worked out from its vendors' tasks.
+async function withPmStatus(projects) {
+  const jobs = await Job.find({
+    $or: [
+      { project: { $in: projects.map((p) => p._id) } },
+      { projectId: { $in: projects.map((p) => p.projectId).filter(Boolean) } },
+    ],
+  })
+    .select("project projectId targetId taskId vendorStatus reviewStatus submittedAt feesApprovedAt")
+    .lean();
+  return projects.map((p) => {
+    const own = jobs.filter((j) =>
+      j.project ? String(j.project) === String(p._id) : Boolean(p.projectId) && j.projectId === p.projectId
+    );
+    return { ...p.toObject(), pmWorkflowStatus: pmProjectStatus(p, own) };
+  });
+}
+
 // A malformed/undefined :id (e.g. a frontend bug sending "undefined" as a
 // literal string) otherwise reaches Mongoose's ObjectId cast and surfaces as
 // an unhandled 500 with a stack trace instead of a clear client error.
@@ -32,7 +52,7 @@ router.param("id", (req, res, next, id) => {
 router.get("/", async (req, res, next) => {
   try {
     const projects = await VMSProject.find({ status: { $ne: "Incoming" } }).sort({ createdAt: -1 });
-    res.json(projects);
+    res.json(await withPmStatus(projects));
   } catch (error) {
     next(error);
   }
@@ -96,8 +116,6 @@ router.post("/incoming/:id/accept", async (req, res, next) => {
     const accepted = await VMSProject.create(data);
     await VMSProject.deleteOne({ _id: incoming._id });
     await flagAdminProjectPmStatus(incoming.projectId, "Accepted");
-    // Admin's list shows "Project being created" until the PM takes it on.
-    await syncAdminProjectStatus(incoming.projectId, accepted.status || "In Progress");
 
     res.status(201).json(accepted);
   } catch (error) {
@@ -151,7 +169,7 @@ router.get("/:id", async (req, res, next) => {
   try {
     const project = await VMSProject.findById(req.params.id);
     if (!project) return res.status(404).json({ message: "Project not found" });
-    res.json(project);
+    res.json((await withPmStatus([project]))[0]);
   } catch (error) {
     next(error);
   }
@@ -199,10 +217,9 @@ router.put("/:id", async (req, res, next) => {
     }
     res.json(project);
 
-    // Keep the admin's own dashboard from freezing at creation-time status —
-    // best-effort, mirrors this PM-side status change back by projectId.
+    // Let Admin / Sales know the files are ready (or were taken back).
     if (req.body.status) {
-      await syncAdminProjectStatus(project.projectId, project.status);
+      await flagAdminProjectPmDelivery(project.projectId, project.status === "Completed");
     }
 
     // Mirror submitted/delivered deliverables to Admin's Project record

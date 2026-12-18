@@ -22,6 +22,8 @@ import { getContacts, getProjects } from "../lib/salesApi";
 import { hasSalesPermission } from "../lib/permissions";
 import { isClientSameState } from "../../lib/gst";
 import { usePersistentState } from "../../lib/usePersistentState";
+import { useAutoRefresh } from "../../lib/useAutoRefresh";
+import { isProjectDone, projectStatusStyle } from "../../lib/projectStatus";
 
 const formatProject = (project, managerMap = {}) => ({
   ...project,
@@ -111,44 +113,42 @@ export default function ProjectsList() {
     };
   }, [activeMenuId]);
 
-  useEffect(() => {
-    let active = true;
-    const loadProjects = async () => {
+  // silent: background refresh — no spinner, and the list stays if it fails.
+  const loadProjects = async ({ silent = false } = {}) => {
+    if (!silent) {
       setLoading(true);
       setErrorMessage("");
-      try {
-        const [projectsData, contactsData] = await Promise.all([
-          getProjects(),
-          getContacts().catch(() => []),
-        ]);
-        if (!active) return;
+    }
+    try {
+      const [projectsData, contactsData] = await Promise.all([
+        getProjects(),
+        getContacts().catch(() => []),
+      ]);
 
-        const managerMap = Object.fromEntries(
-          (Array.isArray(contactsData) ? contactsData : []).map((c) => [
-            c._id,
-            `${c.firstName || ""} ${c.lastName || ""}`.trim(),
-          ])
-        );
+      const managerMap = Object.fromEntries(
+        (Array.isArray(contactsData) ? contactsData : []).map((c) => [
+          c._id,
+          `${c.firstName || ""} ${c.lastName || ""}`.trim(),
+        ])
+      );
 
-        setProjects(
-          (Array.isArray(projectsData) ? projectsData : []).map((p) =>
-            formatProject(p, managerMap)
-          )
-        );
-      } catch (error) {
-        if (active) {
-          setErrorMessage(error.response?.data?.message || "Could not load projects.");
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
+      setProjects(
+        (Array.isArray(projectsData) ? projectsData : []).map((p) =>
+          formatProject(p, managerMap)
+        )
+      );
+    } catch (error) {
+      if (!silent) setErrorMessage(error.response?.data?.message || "Could not load projects.");
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
 
+  useEffect(() => {
     loadProjects();
-    return () => {
-      active = false;
-    };
   }, []);
+
+  useAutoRefresh(() => loadProjects({ silent: true }));
 
   const requestSort = (key) => {
     let direction = "asc";
@@ -238,19 +238,6 @@ export default function ProjectsList() {
         return "bg-amber-50 text-amber-600 border-amber-100";
       default:
         return "bg-sky-50 text-sky-600 border-sky-100";
-    }
-  };
-
-  const getStatusStyles = (status) => {
-    switch (status) {
-      case "Completed":
-        return "bg-emerald-50 text-emerald-700 border-emerald-100";
-      case "In Progress":
-        return "bg-indigo-50 text-indigo-700 border-indigo-100";
-      case "On Hold":
-        return "bg-amber-50 text-amber-700 border-amber-100";
-      default:
-        return "bg-slate-50 text-slate-500 border-slate-200";
     }
   };
 
@@ -512,13 +499,21 @@ export default function ProjectsList() {
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span
-                              className={`px-3 py-1 rounded-full text-[11px] font-medium inline-flex items-center gap-2 border ${getStatusStyles(
+                              className={`px-3 py-1 rounded-full text-[11px] font-medium inline-flex items-center gap-2 border ${projectStatusStyle(
                                 project.status
                               )}`}
                             >
                               <span className="w-2 h-2 rounded-full bg-current opacity-70" />
                               {project.status}
                             </span>
+                            {project.pmDelivered && !isProjectDone(project.status) && (
+                              <span
+                                className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100"
+                                title="The PM has sent the files. Deliver them, then set the status to Delivered to Client."
+                              >
+                                PM Delivered
+                              </span>
+                            )}
                             {project.pmStatus === "Rejected" && (
                               <span
                                 className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-50 text-red-600 border border-red-100"

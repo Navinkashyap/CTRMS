@@ -3,6 +3,8 @@ import VendorInvoice from "../models/VendorInvoice.js";
 import Job from "../../models/Job.js";
 import vmsAuth from "../middleware/vmsAuth.js";
 import { isAccountantRole } from "./vmsAccountsRoutes.js";
+import { currentPayDuration } from "../../utils/payDuration.js";
+import { syncJobsFromInvoice, releaseJobsOfInvoice } from "../utils/invoiceJobs.js";
 
 const router = express.Router();
 router.use(vmsAuth);
@@ -10,9 +12,9 @@ router.use(vmsAuth);
 // Fields set only by the Accounts actions in vmsAccountsRoutes.js (approve /
 // reject / pay). They're dropped from every write on this generic route, so
 // nobody — a vendor re-saving an invoice, or Accounts itself — can approve or
-// pay an invoice here and skip the 45-day hold or the single-payment check.
+// pay an invoice here and skip the payment hold or the single-payment check.
 const ACCOUNTING_FIELDS = [
-  "approvedAt", "payoutDueDate", "approvedBy",
+  "holdDuration", "holdUnit", "approvedAt", "payoutDueDate", "approvedBy",
   "paidAt", "paidAmount", "paidVia", "paidBy", "paymentReference",
   "rejectedAt", "rejectedBy", "rejectionReason", "accountantNotes",
 ];
@@ -36,20 +38,6 @@ function stripCvv(body) {
   if (!body.paymentDetails || typeof body.paymentDetails !== "object") return body;
   const { cvv, ...paymentDetails } = body.paymentDetails;
   return { ...body, paymentDetails };
-}
-
-// Best-effort: mirror the invoice's link/status onto the job it bills for so
-// "Payment Status" on the vendor's job screen stops being a dead-end field.
-async function syncJobInvoiceState(jobId, invoice) {
-  if (!jobId) return;
-  try {
-    await Job.findByIdAndUpdate(jobId, {
-      invoiceId: invoice.invoiceNo || invoice._id,
-      paymentStatus: invoice.status === "Paid" ? "Paid" : "Invoiced",
-    });
-  } catch (error) {
-    console.error("Failed to sync job invoice state:", error.message);
-  }
 }
 
 // GET /api/vms/vendor-invoices?vendorCode=
@@ -134,24 +122,20 @@ router.post("/", async (req, res, next) => {
     }
 
     const totals = computeTotals(body);
+    const hold = await currentPayDuration();
     // A new invoice always starts in review; decisions come from Accounts.
     const initialStatus = body.status === "Draft" ? "Draft" : "Pending";
     const invoice = await VendorInvoice.create({
       ...body,
       status: initialStatus,
+      holdDuration: hold.duration,
+      holdUnit: hold.unit,
       ...totals,
       job: jobId || null,
       jobs: Array.isArray(jobIds) ? jobIds : (jobId ? [jobId] : []),
     });
+    await syncJobsFromInvoice(invoice);
     res.status(201).json(invoice);
-    if (jobId) await syncJobInvoiceState(jobId, invoice);
-    if (Array.isArray(jobIds)) {
-      for (const id of jobIds) {
-        if (id && String(id) !== String(jobId)) {
-          await syncJobInvoiceState(id, invoice);
-        }
-      }
-    }
   } catch (error) {
     next(error);
   }
@@ -196,8 +180,8 @@ router.put("/:id", async (req, res, next) => {
       { new: true, runValidators: true }
     );
     if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    await syncJobsFromInvoice(invoice);
     res.json(invoice);
-    await syncJobInvoiceState(invoice.job, invoice);
   } catch (error) {
     next(error);
   }
@@ -206,14 +190,15 @@ router.put("/:id", async (req, res, next) => {
 // DELETE /api/vms/vendor-invoices/:id
 router.delete("/:id", async (req, res, next) => {
   try {
-    if (!isAccountantRole(req.vmsAuth?.role)) {
-      const current = await VendorInvoice.findById(req.params.id).select("status").lean();
-      if (current && ["Approved", "Paid"].includes(current.status)) {
-        return res.status(409).json({ message: `A ${current.status} invoice cannot be deleted.` });
-      }
+    const current = await VendorInvoice.findById(req.params.id).select("status").lean();
+    if (!current) return res.status(404).json({ message: "Invoice not found" });
+    // A paid invoice is the payout record, whoever asks.
+    if (current.status === "Paid" || (current.status === "Approved" && !isAccountantRole(req.vmsAuth?.role))) {
+      return res.status(409).json({ message: `A ${current.status} invoice cannot be deleted.` });
     }
     const invoice = await VendorInvoice.findByIdAndDelete(req.params.id);
     if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    await releaseJobsOfInvoice(invoice);
     res.json({ message: "Invoice deleted successfully" });
   } catch (error) {
     next(error);

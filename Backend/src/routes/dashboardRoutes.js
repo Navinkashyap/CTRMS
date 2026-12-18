@@ -3,6 +3,16 @@ import Project from "../models/Project.js";
 import Client from "../models/Client.js";
 import Invoice from "../models/Invoice.js";
 import Vendor from "../models/Vendor.js";
+import { CLIENT_DONE_STATUSES } from "../utils/workflowStatus.js";
+import { invoiceProjectIds } from "../utils/clientStatusSync.js";
+
+// Same meaning as the status column in the project lists (utils/workflowStatus.js):
+// "completed" is delivered to the client or any invoice stage after that.
+const DONE = { $or: [{ status: { $in: CLIENT_DONE_STATUSES } }, { projectStatus: { $in: CLIENT_DONE_STATUSES } }] };
+const NOT_DONE = { status: { $nin: CLIENT_DONE_STATUSES }, projectStatus: { $nin: CLIENT_DONE_STATUSES } };
+const WITH_PM = {
+  $or: [{ pmStatus: "Accepted" }, { status: /^completed$/i }, { projectStatus: /^completed$/i }],
+};
 
 const router = express.Router();
 
@@ -31,10 +41,6 @@ router.get("/", async (req, res) => {
     const matchQuery = startDate ? { createdAt: { $gte: startDate } } : {};
     const invoiceMatchQuery = startDate ? { invoiceDate: { $gte: startDate } } : {};
 
-    const COMPLETED = [
-      { status: { $regex: /^completed$/i } },
-      { projectStatus: { $regex: /^completed$/i } },
-    ];
     // Revenue is what has actually been issued: drafts are not invoices yet.
     const ISSUED = { status: { $not: { $regex: /^draft$/i } } };
     // An invoice without a currency was raised in INR (the schema default).
@@ -59,7 +65,7 @@ router.get("/", async (req, res) => {
       Client.countDocuments(),
       Vendor.countDocuments(),
       Invoice.countDocuments(),
-      Project.countDocuments({ $or: COMPLETED }),
+      Project.countDocuments(DONE),
       Project.countDocuments(matchQuery),
       Client.countDocuments(matchQuery),
       Vendor.countDocuments(matchQuery),
@@ -72,8 +78,7 @@ router.get("/", async (req, res) => {
     // what is actually due next.
     const openWithDates = await Project.find({
       $and: [
-        { status: { $not: { $regex: /^completed$/i } } },
-        { projectStatus: { $not: { $regex: /^completed$/i } } },
+        NOT_DONE,
         { $or: [{ deadline: { $exists: true, $ne: null } }, { dueDate: { $exists: true, $ne: null } }] },
       ],
     })
@@ -221,16 +226,6 @@ const emptyByCurrency = () => Object.fromEntries(CURRENCIES.map((c) => [c, 0]));
 router.get("/insights", async (_req, res) => {
   try {
     const now = new Date();
-    const COMPLETED = [
-      { status: { $regex: /^completed$/i } },
-      { projectStatus: { $regex: /^completed$/i } },
-    ];
-    const NOT_COMPLETED = {
-      $and: [
-        { status: { $not: { $regex: /^completed$/i } } },
-        { projectStatus: { $not: { $regex: /^completed$/i } } },
-      ],
-    };
     const ISSUED = { status: { $not: { $regex: /^draft$/i } } };
 
     // 12 month window, oldest first, ending with the current month
@@ -253,25 +248,20 @@ router.get("/insights", async (_req, res) => {
       poReceived,
       pendingGroups,
       completedProjects,
-      invoicedProjectIds,
+      projectInvoices,
       revenueGroups,
       projectsInWindow,
       invoicesInWindow,
     ] = await Promise.all([
-      Project.countDocuments({
-        $and: [
-          NOT_COMPLETED,
-          { $or: [{ status: { $regex: /^in progress$/i } }, { projectStatus: { $regex: /^in progress$/i } }] },
-        ],
-      }),
-      Project.countDocuments({ $or: COMPLETED }),
+      Project.countDocuments({ $and: [NOT_DONE, WITH_PM] }),
+      Project.countDocuments(DONE),
       Project.countDocuments({ clientPO: { $exists: true, $nin: [null, ""] } }),
       Invoice.aggregate([
         { $match: { status: { $regex: /^(pending|overdue)$/i } } },
         { $group: { _id: { $ifNull: ["$currency", "INR"] }, total: { $sum: "$totalAmount" }, count: { $sum: 1 } } },
       ]),
-      Project.find({ $or: COMPLETED }).select("_id").lean(),
-      Invoice.distinct("project", { project: { $ne: null }, ...ISSUED }),
+      Project.find(DONE).select("_id").lean(),
+      Invoice.find(ISSUED).select("project items.project").lean(),
       Invoice.aggregate([
         { $match: ISSUED },
         { $group: { _id: { $ifNull: ["$currency", "INR"] }, total: { $sum: "$totalAmount" } } },
@@ -292,7 +282,7 @@ router.get("/insights", async (_req, res) => {
     });
 
     // To be invoiced: completed projects that have no issued invoice yet
-    const invoiced = new Set(invoicedProjectIds.map(String));
+    const invoiced = new Set(projectInvoices.flatMap(invoiceProjectIds));
     const toBeInvoiced = completedProjects.filter((p) => !invoiced.has(String(p._id))).length;
 
     // Revenue per currency (all time, issued invoices)
@@ -310,7 +300,7 @@ router.get("/insights", async (_req, res) => {
     projectsInWindow.forEach((p) => {
       const created = p.createdAt ? monthIndex.get(monthKey(new Date(p.createdAt))) : undefined;
       if (created !== undefined) projectsPerMonth[created].created += 1;
-      const isDone = /^completed$/i.test(p.status || "") || /^completed$/i.test(p.projectStatus || "");
+      const isDone = CLIENT_DONE_STATUSES.includes(p.status) || CLIENT_DONE_STATUSES.includes(p.projectStatus);
       if (isDone) {
         const doneAt = new Date(p.dateOfDelivery || p.updatedAt || p.createdAt);
         const at = monthIndex.get(monthKey(doneAt));

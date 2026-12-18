@@ -14,6 +14,7 @@ import {
 import { getClient, getContacts, getProjects } from '../lib/salesApi';
 import { hasSalesPermission } from '../lib/permissions';
 import { contactName, formatPhone } from '../lib/format';
+import { projectStatusStyle } from '../../lib/projectStatus';
 
 export default function ViewClient() {
   const navigate = useNavigate();
@@ -407,14 +408,8 @@ export default function ViewClient() {
                                 {p.deadline && <span>Due: {new Date(p.deadline).toLocaleDateString()}</span>}
                               </div>
                             </div>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                              p.status === 'Completed'
-                                ? 'text-emerald-700 bg-emerald-50 border border-emerald-200'
-                                : p.status === 'In Progress'
-                                ? 'text-blue-700 bg-blue-50 border border-blue-200'
-                                : 'text-slate-600 bg-slate-100 border border-slate-200'
-                            }`}>
-                              {p.status || 'Not Started'}
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${projectStatusStyle(p.status)}`}>
+                              {p.status}
                             </span>
                           </div>
                         ))}

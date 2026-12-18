@@ -11,6 +11,8 @@ import { getUnits } from '../lib/unitApi';
 import { getServices } from '../lib/serviceApi';
 import { calcGst, isClientSameState } from '../lib/gst';
 import { sortAlpha } from '../lib/sortOptions';
+import { useAutoRefresh } from '../lib/useAutoRefresh';
+import { STATUS, isProjectDone, statusOptions } from '../lib/projectStatus';
 
 const DEFAULT_TRANSLATION_TASKS = [
   { taskName: 'Translation', rate: 1 },
@@ -96,7 +98,7 @@ export default function ViewProject() {
     projectManager: '',
     source: 'Outsource',
     type: 'Non Extended',
-    projectStatus: 'In Progress',
+    projectStatus: STATUS.ADDED,
     receivingDate: '',
     startDate: '',
     dueDate: '',
@@ -189,7 +191,7 @@ export default function ViewProject() {
           projectManager: projRes.projectManager?._id || projRes.projectManager || '',
           source: projRes.source || 'Outsource',
           type: projRes.type || 'Non Extended',
-          projectStatus: projRes.projectStatus || 'In Progress',
+          projectStatus: projRes.projectStatus || STATUS.ADDED,
           receivingDate: toDatetimeLocal(projRes.receivingDate),
           startDate: projRes.startDate ? new Date(projRes.startDate).toISOString().slice(0, 10) : '',
           dueDate: toDatetimeLocal(projRes.dueDate),
@@ -235,17 +237,41 @@ export default function ViewProject() {
     if (id) fetchAll();
   }, [id]);
 
+  // The status and files change from the PM and invoice side while this page is
+  // open. Nothing the user is typing is touched, nor a status they have picked.
+  const applySaved = (saved, { force = false } = {}) => {
+    setFormData((prev) => ({
+      ...prev,
+      projectStatus: force || prev.projectStatus === project.projectStatus ? saved.projectStatus : prev.projectStatus,
+    }));
+    setProject((prev) => ({
+      ...prev,
+      projectStatus: saved.projectStatus,
+      pmDelivered: saved.pmDelivered,
+      pmStatus: saved.pmStatus,
+    }));
+  };
+
+  useAutoRefresh(
+    async () => {
+      const latest = await getProject(id);
+      applySaved(latest);
+      applyFileResponse(latest);
+    },
+    { enabled: Boolean(project) && !Object.values(uploadingFiles).some(Boolean) }
+  );
+
   const handleUpdate = async () => {
     if (formData.isProgramGroup && !formData.programName) {
       alert('Please select a program name.');
       return;
     }
     try {
-      await updateProject(id, preparePayload());
+      applySaved(await updateProject(id, preparePayload()), { force: true });
       alert('Project updated successfully!');
     } catch (error) {
       console.error(error);
-      alert('Failed to update project');
+      alert(error?.response?.data?.message || 'Failed to update project');
     }
   };
 
@@ -476,6 +502,9 @@ export default function ViewProject() {
     referenceFiles: undefined,
     workingFiles: undefined,
     completedFiles: undefined,
+    // Sent only when changed here, so saving an open form can't undo a change the
+    // PM or an invoice made meanwhile.
+    projectStatus: formData.projectStatus === project?.projectStatus ? undefined : formData.projectStatus,
     projectName: formData.projectName || formData.projectCode || 'Untitled Project',
     targets: formData.targets.map((target) => ({
       ...target,
@@ -908,12 +937,13 @@ export default function ViewProject() {
               onChange={(e) => handleInputChange('projectStatus', e.target.value)}
               className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
             >
-              <option value="On Hold">On Hold</option>
-              <option value="Project being created">Project being created</option>
-              <option value="Not Started">Not Started</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Completed">Completed</option>
+              {statusOptions(formData.projectStatus).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
+            {project.pmDelivered && !isProjectDone(project.projectStatus) && (
+              <p className="m-0 text-xs font-medium text-emerald-700">
+                The PM has sent the files. Deliver them, then set this to Delivered to Client.
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <label className="block text-sm font-bold text-slate-700">Client</label>

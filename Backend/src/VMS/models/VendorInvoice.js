@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { payableStatus, payoutDueDate, holdLabel } from "../../utils/workflowStatus.js";
 
 // Kept separate from the Admin's client-billing Invoice model (src/models/Invoice.js):
 // that model bills a client on Perfectrans' own bank details (money coming in),
@@ -66,6 +67,9 @@ const vendorInvoiceSchema = new mongoose.Schema(
       default: "Pending",
     },
     paymentReference: { type: String, trim: true, default: "" },
+    // Admin's Pay Duration at the time of submission. Empty on older invoices.
+    holdDuration: { type: Number },
+    holdUnit: { type: String, enum: ["Days", "Months"] },
     approvedAt: { type: Date, default: null },
     payoutDueDate: { type: Date, default: null },
     paidAt: { type: Date, default: null },
@@ -81,7 +85,18 @@ const vendorInvoiceSchema = new mongoose.Schema(
     rejectedBy: { type: String, trim: true, default: "" },
     paidBy: { type: String, trim: true, default: "" },
   },
-  { timestamps: true }
+  { timestamps: true, id: false, toJSON: { virtuals: true } }
 );
+
+// What Accounts Payable shows: Due today / Unpaid / Paid (or Rejected).
+vendorInvoiceSchema.virtual("payableStatus").get(function () {
+  return payableStatus(this);
+});
+vendorInvoiceSchema.virtual("holdLabel").get(function () {
+  return holdLabel(this);
+});
+vendorInvoiceSchema.virtual("dueDate").get(function () {
+  return payoutDueDate(this);
+});
 
 export default mongoose.model("VendorInvoice", vendorInvoiceSchema);

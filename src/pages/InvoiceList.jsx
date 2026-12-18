@@ -13,11 +13,17 @@ import {
   ArrowDown
 } from 'lucide-react';
 import { getInvoices, deleteInvoice } from '../lib/invoiceApi';
+import { getProjects } from '../lib/projectApi';
 import { usePersistentState } from '../lib/usePersistentState';
+import { useAutoRefresh } from '../lib/useAutoRefresh';
+import { INVOICE_LABELS, STATUS, invoiceLabel, invoiceProjectIds, projectStatusStyle } from '../lib/projectStatus';
+
+const LABELS = [...new Set(Object.values(INVOICE_LABELS))];
 
 export default function InvoiceList() {
   const navigate = useNavigate();
   const [invoices, setInvoices] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = usePersistentState('InvoiceList.filters', {
     invoiceNo: '',
@@ -74,15 +80,17 @@ export default function InvoiceList() {
     />
   );
 
-  const fetchInvoices = async () => {
+  // silent: background refresh — no spinner, and the list stays if it fails.
+  const fetchInvoices = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
-      const data = await getInvoices();
+      if (!silent) setLoading(true);
+      const [data, projectsData] = await Promise.all([getInvoices(), getProjects().catch(() => null)]);
       setInvoices(data);
+      if (projectsData) setProjects(projectsData);
     } catch (err) {
       console.error('Failed to fetch invoices', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -90,11 +98,21 @@ export default function InvoiceList() {
     fetchInvoices();
   }, []);
 
+  useAutoRefresh(() => fetchInvoices({ silent: true }));
+
+  // Delivered work still waiting for its invoice, with the draft if one was started.
+  const toInvoice = projects
+    .filter((p) => [STATUS.DELIVERED, STATUS.TO_INVOICE].includes(p.status))
+    .map((p) => ({ ...p, draft: invoices.find((inv) => inv.status === 'Draft' && invoiceProjectIds(inv).includes(p._id)) }));
+  // A filter remembered from before may hold a value that no longer exists.
+  const statusFilter = LABELS.includes(filters.status) ? filters.status : 'Status';
+
   const handleDelete = async (id, invoiceNumber) => {
     if (!window.confirm(`Delete invoice ${invoiceNumber}?`)) return;
     try {
       await deleteInvoice(id);
       setInvoices((prev) => prev.filter((inv) => inv._id !== id));
+      fetchInvoices({ silent: true }); // its projects go back to "Invoice to client"
     } catch (err) {
       console.error(err);
       alert('Failed to delete invoice');
@@ -116,7 +134,7 @@ export default function InvoiceList() {
     let result = invoices.filter((invoice) => {
       const matchesInvoiceNo = (invoice.invoiceNumber || '').toLowerCase().includes(filters.invoiceNo.toLowerCase());
       const matchesVendor = (invoice.billToCompany || '').toLowerCase().includes(filters.vendor.toLowerCase());
-      const matchesStatus = filters.status === 'Status' || invoice.status === filters.status;
+      const matchesStatus = statusFilter === 'Status' || invoiceLabel(invoice.status) === statusFilter;
       return matchesInvoiceNo && matchesVendor && matchesStatus;
     });
 
@@ -138,7 +156,7 @@ export default function InvoiceList() {
     }
 
     return result;
-  }, [invoices, filters, sortConfig]);
+  }, [invoices, filters, statusFilter, sortConfig]);
 
   return (
     <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
@@ -170,6 +188,37 @@ export default function InvoiceList() {
             </div>
           </div>
         </div>
+
+        {/* Delivered projects waiting for an invoice */}
+        {!loading && toInvoice.length > 0 && (
+          <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
+            <h2 className="m-0 px-6 py-4 text-sm font-bold text-slate-800 border-b border-slate-100">
+              Projects to invoice ({toInvoice.length})
+            </h2>
+            <ul className="m-0 p-0 list-none divide-y divide-slate-50 max-h-64 overflow-y-auto">
+              {toInvoice.map((p) => (
+                <li key={p._id} className="px-6 py-3 flex flex-wrap items-center gap-3 text-[13px]">
+                  <span className="font-bold text-indigo-600">{p.projectId}</span>
+                  <span className="font-semibold text-slate-800">{p.projectName}</span>
+                  <span className="text-slate-500">{p.client?.name || '—'}</span>
+                  <span className={`px-3 py-1 rounded-full text-[11px] font-bold border ${projectStatusStyle(p.status)}`}>
+                    {p.status}
+                  </span>
+                  <button
+                    onClick={() =>
+                      navigate('/invoice/add-invoice', {
+                        state: p.draft ? { invoiceId: p.draft._id } : { projectId: p._id },
+                      })
+                    }
+                    className="ml-auto px-4 py-1.5 bg-indigo-50 text-indigo-600 rounded-xl font-semibold hover:bg-indigo-600 hover:text-white transition-all"
+                  >
+                    {p.draft ? 'Open Draft' : 'Create Invoice'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Invoice Table Card */}
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative">
@@ -278,14 +327,11 @@ export default function InvoiceList() {
                         <select
                           className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-400 transition-all shadow-sm cursor-pointer appearance-none relative"
                           style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' fill=\'none\' viewBox=\'0 0 24 24\' stroke=\'%2364748b\'%3E%3Cpath stroke-linecap=\'round\' stroke-linejoin=\'round\' stroke-width=\'2\' d=\'M19 9l-7 7-7-7\'%3E%3C/path%3E%3C/svg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 0.75rem center', backgroundSize: '1rem' }}
-                          value={filters.status}
+                          value={statusFilter}
                           onChange={(e) => setFilters({ ...filters, status: e.target.value })}
                         >
                           <option>Status</option>
-                          <option>Paid</option>
-                          <option>Pending</option>
-                          <option>Overdue</option>
-                          <option>Draft</option>
+                          {LABELS.map((label) => <option key={label}>{label}</option>)}
                         </select>
                       </div>
                       <ResizeHandle colId="status" />
@@ -333,14 +379,12 @@ export default function InvoiceList() {
                           </span>
                         </td>
                         <td className="px-4 py-3 border-r border-slate-50 text-left">
-                          <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                            invoice.status === 'Paid' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' :
-                            invoice.status === 'Pending' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
-                            invoice.status === 'Draft' ? 'bg-slate-100 text-slate-600 border border-slate-200' :
-                            'bg-rose-100 text-rose-700 border border-rose-200'
-                          }`}>
-                            {invoice.status}
+                          <span className={`inline-block px-3 py-1 rounded-full text-[11px] font-bold border ${projectStatusStyle(invoiceLabel(invoice.status))}`}>
+                            {invoiceLabel(invoice.status)}
                           </span>
+                          {invoice.status === 'Overdue' && (
+                            <span className="ml-1.5 text-[11px] font-bold text-rose-600">Overdue</span>
+                          )}
                         </td>
                         <td className="px-4 py-3 border-r border-slate-50 text-left">
                           <span className="text-slate-500 font-medium ">

@@ -1,25 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Minus, Plus, Check } from 'lucide-react';
+import { getPayDuration, savePayDuration } from '../lib/payDurationApi';
 
 export default function PayDuration() {
-  const [unit, setUnit] = useState(() => {
-    return localStorage.getItem('vendor_pay_unit') || 'Days';
-  });
-
-  const [duration, setDuration] = useState(() => {
-    const saved = localStorage.getItem('vendor_pay_duration');
-    return saved !== null && !isNaN(Number(saved)) ? Number(saved) : 46;
-  });
-
+  const [unit, setUnit] = useState('Days');
+  const [duration, setDuration] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const [savedMessage, setSavedMessage] = useState(false);
 
-  const handleSave = () => {
-    const finalDuration = duration && Number(duration) > 0 ? Number(duration) : (unit === 'Days' ? 46 : 1);
+  useEffect(() => {
+    getPayDuration()
+      .then((saved) => {
+        setUnit(saved.unit);
+        setDuration(saved.duration);
+        setLoading(false);
+      })
+      // Stays disabled, so a guess can't be saved over the real setting.
+      .catch(() => setError('Could not load the pay duration. Reload the page to try again.'));
+  }, []);
+
+  const handleSave = async () => {
+    const finalDuration = duration && Number(duration) > 0 ? Number(duration) : (unit === 'Days' ? 45 : 1);
     setDuration(finalDuration);
-    localStorage.setItem('vendor_pay_unit', unit);
-    localStorage.setItem('vendor_pay_duration', finalDuration.toString());
-    setSavedMessage(true);
-    setTimeout(() => setSavedMessage(false), 2500);
+    setSaving(true);
+    setError('');
+    try {
+      await savePayDuration({ unit, duration: finalDuration });
+      setSavedMessage(true);
+      setTimeout(() => setSavedMessage(false), 2500);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not save the pay duration.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const increment = () => {
@@ -44,7 +59,7 @@ export default function PayDuration() {
 
   const handleBlur = () => {
     if (!duration || Number(duration) < 1) {
-      setDuration(unit === 'Days' ? 46 : 1);
+      setDuration(unit === 'Days' ? 45 : 1);
     }
   };
 
@@ -67,7 +82,7 @@ export default function PayDuration() {
             Pay Duration Period
           </h1>
           <p className="text-slate-500 text-sm font-medium">
-            Set the payment duration period.
+            How long a vendor invoice is held before Accounts can pay it. Applies to invoices submitted from now on.
           </p>
         </div>
 
@@ -82,7 +97,7 @@ export default function PayDuration() {
               onClick={() => {
                 if (unit !== 'Days') {
                   setUnit('Days');
-                  if (duration === 1) setDuration(46);
+                  if (duration === 1) setDuration(45);
                 }
               }}
               className={`py-2.5 px-6 rounded-xl text-sm font-bold transition-all duration-200 ${unit === 'Days'
@@ -97,7 +112,7 @@ export default function PayDuration() {
               onClick={() => {
                 if (unit !== 'Months') {
                   setUnit('Months');
-                  if (duration === 46) setDuration(1);
+                  if (duration === 45) setDuration(1);
                 }
               }}
               className={`py-2.5 px-6 rounded-xl text-sm font-bold transition-all duration-200 ${unit === 'Months'
@@ -159,10 +174,12 @@ export default function PayDuration() {
           <button
             type="button"
             onClick={handleSave}
-            className="w-full bg-[#3b5998] hover:bg-[#2d4373] text-white font-bold text-base py-3.5 sm:py-4 rounded-full shadow-lg shadow-blue-500/25 active:scale-[0.99] transition-all"
+            disabled={loading || saving}
+            className="w-full bg-[#3b5998] hover:bg-[#2d4373] text-white font-bold text-base py-3.5 sm:py-4 rounded-full shadow-lg shadow-blue-500/25 active:scale-[0.99] transition-all disabled:opacity-60"
           >
-            Save Duration
+            {saving ? 'Saving...' : 'Save Duration'}
           </button>
+          {error && <p className="m-0 mt-3 text-center text-sm font-semibold text-rose-600">{error}</p>}
         </div>
 
       </div>

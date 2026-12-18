@@ -4,6 +4,8 @@ const InvoiceItemSchema = new mongoose.Schema({
   sNo: { type: Number },
   particulars: { type: String, trim: true, default: "" },
   amount: { type: Number, default: 0 },
+  // The project this line bills — one invoice can cover several projects.
+  project: { type: mongoose.Schema.Types.ObjectId, ref: "Project" },
 });
 
 const InvoiceSchema = new mongoose.Schema(

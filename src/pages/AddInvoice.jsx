@@ -6,6 +6,7 @@ import { getProjects } from '../lib/projectApi';
 import { createInvoice, updateInvoice, getInvoice, getNextInvoiceNumber } from '../lib/invoiceApi';
 import { isSameState, calcGst } from '../lib/gst';
 import { sortAlpha } from '../lib/sortOptions';
+import { INVOICE_LABELS } from '../lib/projectStatus';
 
 const EMPTY_ITEMS = Array.from({ length: 10 }, (_, i) => ({
   sNo: i + 1,
@@ -38,12 +39,72 @@ const DEFAULT_BANK = {
   payoneerEmail: '',
 };
 
+// Bill To fields for a client.
+const billTo = (client) => ({
+  client: client?._id || '',
+  billToCompany: client?.name || '',
+  billToAddress: [client?.address, client?.city, client?.state, client?.zip, client?.country].filter(Boolean).join(', ') || '',
+  billToEmail: client?.email || '',
+  billToPhone: client?.phone || '',
+  billToGSTIN: client?.gstIn || '',
+  currency: client?.currency || 'INR',
+});
+
+// Line item for a project. `project` is what links the invoice to it, so the
+// project's status follows this invoice.
+const projectLine = (project) => {
+  let particularsText = '';
+  const po = project.clientPO ? `PO No: ${project.clientPO}` : '';
+  const name = project.isProgramGroup ? project.programName : project.projectName;
+  const code = project.projectCode ? `Code: ${project.projectCode}` : '';
+  
+  particularsText = [po, name, code].filter(Boolean).join(' / ');
+
+  // Try to calculate total fees and words from targets/tasks if available
+  let totalFees = 0;
+  let totalWords = 0;
+  let rate = 0;
+
+  if (project.targets && project.targets.length > 0) {
+    project.targets.forEach(target => {
+      if (target.tasks && target.tasks.length > 0) {
+        target.tasks.forEach(task => {
+          totalFees += Number(task.fees) || 0;
+          if (task.unit === 'Words') {
+            totalWords += Number(task.quantity) || 0;
+          }
+          if (task.rate) rate = task.rate; // just taking last rate for particulars if needed
+        });
+      }
+    });
+  }
+
+  if (totalWords > 0) {
+    particularsText += ` / ${totalWords} Words`;
+  }
+  if (rate > 0) {
+    particularsText += ` / Rate: ${rate}`;
+  }
+
+  const amount = totalFees > 0 ? totalFees : (Number(project.amount) || 0);
+
+  return { project: project._id, particulars: particularsText, amount };
+};
+
+// Invoices saved before line items carried their project: link the last line,
+// which is the one the stored project was added on.
+const linkItems = (items, projectId) => {
+  if (!projectId || items.some((item) => item.project)) return items;
+  return items.map((item, i) => (i === items.length - 1 ? { ...item, project: projectId } : item));
+};
+
 export default function AddInvoice() {
   const navigate = useNavigate();
   const location = useLocation();
 
   const editId = location.state?.invoiceId;
   const isEditMode = Boolean(editId);
+  const forProjectId = location.state?.projectId;
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -100,7 +161,7 @@ export default function AddInvoice() {
             billToPhone: inv.billToPhone || '',
             billToGSTIN: inv.billToGSTIN || '',
             items: inv.items && inv.items.length > 0
-              ? [...inv.items, ...EMPTY_ITEMS.slice(inv.items.length)].slice(0, 10)
+              ? [...linkItems(inv.items, inv.project?._id || inv.project), ...EMPTY_ITEMS.slice(inv.items.length)]
               : EMPTY_ITEMS.map((item) => ({ ...item })),
             gstEnabled: inv.gstEnabled || false,
             cgstPercent: inv.cgstPercent ?? 9,
@@ -130,6 +191,16 @@ export default function AddInvoice() {
           } catch {
             // fallback
           }
+          // Opened from a delivered project: fill in its client and line item.
+          const project = projectsRes.find((p) => p._id === forProjectId);
+          if (project) {
+            const client = clientsRes.find((c) => c._id === (project.client?._id || project.client));
+            setFormData((prev) => ({
+              ...prev,
+              ...billTo(client),
+              items: prev.items.map((item, i) => (i === 0 ? { ...item, ...projectLine(project) } : item)),
+            }));
+          }
         }
       } catch (err) {
         console.error(err);
@@ -138,21 +209,16 @@ export default function AddInvoice() {
       }
     };
     fetchAll();
-  }, [editId, isEditMode]);
+  }, [editId, isEditMode, forProjectId]);
 
   // When client changes, auto-fill Bill To fields
   const handleClientChange = (clientId) => {
     const selected = clients.find((c) => c._id === clientId);
     setFormData((prev) => ({
       ...prev,
-      client: clientId,
-      project: '', // Reset project when client changes
-      billToCompany: selected?.name || '',
-      billToAddress: [selected?.address, selected?.city, selected?.state, selected?.zip, selected?.country].filter(Boolean).join(', ') || '',
-      billToEmail: selected?.email || '',
-      billToPhone: selected?.phone || '',
-      billToGSTIN: selected?.gstIn || '',
-      currency: selected?.currency || 'INR',
+      ...billTo(selected),
+      // The lines already added belong to the previous client's projects.
+      items: prev.items.map((item) => ({ ...item, project: null })),
     }));
   };
 
@@ -168,41 +234,6 @@ export default function AddInvoice() {
     const selectedProject = projects.find((p) => p._id === projectId);
     
     if (selectedProject) {
-      let particularsText = '';
-      const po = selectedProject.clientPO ? `PO No: ${selectedProject.clientPO}` : '';
-      const name = selectedProject.isProgramGroup ? selectedProject.programName : selectedProject.projectName;
-      const code = selectedProject.projectCode ? `Code: ${selectedProject.projectCode}` : '';
-      
-      particularsText = [po, name, code].filter(Boolean).join(' / ');
-
-      // Try to calculate total fees and words from targets/tasks if available
-      let totalFees = 0;
-      let totalWords = 0;
-      let rate = 0;
-
-      if (selectedProject.targets && selectedProject.targets.length > 0) {
-        selectedProject.targets.forEach(target => {
-          if (target.tasks && target.tasks.length > 0) {
-            target.tasks.forEach(task => {
-              totalFees += Number(task.fees) || 0;
-              if (task.unit === 'Words') {
-                totalWords += Number(task.quantity) || 0;
-              }
-              if (task.rate) rate = task.rate; // just taking last rate for particulars if needed
-            });
-          }
-        });
-      }
-
-      if (totalWords > 0) {
-        particularsText += ` / ${totalWords} Words`;
-      }
-      if (rate > 0) {
-        particularsText += ` / Rate: ${rate}`;
-      }
-
-      const amount = totalFees > 0 ? totalFees : (Number(selectedProject.amount) || 0);
-
       const newItems = [...formData.items];
       
       // Find the first empty row
@@ -216,13 +247,11 @@ export default function AddInvoice() {
 
       newItems[emptyIndex] = {
         ...newItems[emptyIndex],
-        particulars: particularsText,
-        amount: amount
+        ...projectLine(selectedProject),
       };
 
       setFormData((prev) => ({
         ...prev,
-        project: projectId, // Keeps reference to the last added project for the DB
         items: newItems
       }));
       
@@ -250,6 +279,8 @@ export default function AddInvoice() {
   const handleItemChange = (index, field, value) => {
     const updated = [...formData.items];
     updated[index] = { ...updated[index], [field]: field === 'amount' ? Number(value) || 0 : value };
+    // Emptying a line takes its project off the invoice.
+    if (field === 'particulars' && !value.trim()) updated[index].project = null;
     setFormData((prev) => ({ ...prev, items: updated }));
   };
 
@@ -284,7 +315,10 @@ export default function AddInvoice() {
       sgstAmount,
       igstAmount,
       totalAmount,
-      items: formData.items.filter((item) => item.particulars.trim() || item.amount > 0),
+      project: undefined, // the server takes it from the line items
+      items: formData.items
+        .filter((item) => item.particulars.trim() || item.amount > 0)
+        .map((item) => ({ ...item, project: item.project || null })),
     };
 
     try {
@@ -299,7 +333,7 @@ export default function AddInvoice() {
       navigate('/invoice');
     } catch (err) {
       console.error(err);
-      alert('Failed to save invoice.');
+      alert(err?.response?.data?.message || 'Failed to save invoice.');
     } finally {
       setSaving(false);
     }
@@ -691,11 +725,13 @@ export default function AddInvoice() {
                   onChange={(e) => handleInputChange('status', e.target.value)}
                   className="px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
                 >
-                  <option value="Pending">Pending</option>
-                  <option value="Paid">Paid</option>
-                  <option value="Overdue">Overdue</option>
-                  <option value="Draft">Draft</option>
+                  {Object.entries(INVOICE_LABELS).map(([status, label]) => (
+                    <option key={status} value={status}>
+                      {['Draft', 'Overdue'].includes(status) ? `${label} (${status})` : label}
+                    </option>
+                  ))}
                 </select>
+                <p className="m-0 text-xs text-slate-500">The projects on this invoice take the same status.</p>
               </div>
             </div>
 

@@ -2,6 +2,7 @@ import express from "express";
 import Invoice, { nextInvoiceNumber } from "../models/Invoice.js";
 import Client from "../models/Client.js";
 import { isSameState, calcGst } from "../utils/gst.js";
+import { invoiceProjectIds, syncProjectsFromInvoices } from "../utils/clientStatusSync.js";
 
 const router = express.Router();
 
@@ -13,6 +14,11 @@ function sanitizeInvoiceBody(body) {
     if (data[field] === "" || data[field] == null) {
       delete data[field];
     }
+  }
+  // When every line says which project it bills (or null), the lines decide, so
+  // removing a project's line also takes the project off the invoice.
+  if (Array.isArray(data.items) && data.items.every((item) => "project" in item)) {
+    data.project = data.items.map((item) => item.project).filter(Boolean).pop() || null;
   }
   return data;
 }
@@ -100,6 +106,7 @@ router.post("/", async (req, res) => {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
         const newInvoice = await new Invoice(body).save();
+        await syncProjectsFromInvoices(invoiceProjectIds(newInvoice));
         return res.status(201).json(newInvoice);
       } catch (error) {
         if (error?.code !== 11000 || !error.keyPattern?.invoiceNumber) throw error;
@@ -117,9 +124,7 @@ router.put("/:id", async (req, res) => {
   try {
     const body = sanitizeInvoiceBody(req.body);
     delete body.invoiceNumber; // serial numbers are issued once and never edited
-    const existing = Array.isArray(body.items)
-      ? await Invoice.findById(req.params.id).lean()
-      : null;
+    const existing = await Invoice.findById(req.params.id).lean();
     const invoice = await Invoice.findByIdAndUpdate(
       req.params.id,
       await applyGstSplit(body, existing || {}),
@@ -127,6 +132,8 @@ router.put("/:id", async (req, res) => {
     );
     if (!invoice)
       return res.status(404).json({ message: "Invoice not found" });
+    // Both the projects it billed before and the ones it bills now.
+    await syncProjectsFromInvoices([...invoiceProjectIds(existing), ...invoiceProjectIds(invoice)]);
     res.json(invoice);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -139,6 +146,7 @@ router.delete("/:id", async (req, res) => {
     const invoice = await Invoice.findByIdAndDelete(req.params.id);
     if (!invoice)
       return res.status(404).json({ message: "Invoice not found" });
+    await syncProjectsFromInvoices(invoiceProjectIds(invoice));
     res.json({ message: "Invoice deleted successfully" });
   } catch (error) {
     res.status(500).json({ message: error.message });

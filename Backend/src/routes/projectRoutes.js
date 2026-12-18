@@ -4,10 +4,12 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import Project from "../models/Project.js";
+import Project, { withClientStatus } from "../models/Project.js";
 import VMSProject from "../VMS/models/VMSProject.js";
 import Job from "../models/Job.js";
 import { calcGst, isClientSameState } from "../utils/gst.js";
+import { planClientStatus, initialClientStatus } from "../utils/clientStatusSync.js";
+import { CLIENT_STATUS } from "../utils/workflowStatus.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -261,7 +263,7 @@ router.get("/:id", async (req, res) => {
       .populate("targets.service", "name");
     if (!project) return res.status(404).json({ message: "Project not found" });
 
-    const data = project.toObject();
+    const data = withClientStatus(project.toObject());
 
     // Look up delivered/completed files from VMSProject
     const vmsConditions = [
@@ -358,7 +360,9 @@ router.get("/:id", async (req, res) => {
 
 // Create project
 router.post("/", async (req, res) => {
-  const project = new Project(sanitizeProjectBody(req.body));
+  const body = sanitizeProjectBody(req.body);
+  body.status = body.projectStatus = initialClientStatus(body.projectStatus || body.status);
+  const project = new Project(body);
   try {
     const newProject = await project.save();
     res.status(201).json(newProject);
@@ -384,6 +388,27 @@ router.post("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const body = sanitizeProjectBody(req.body);
+
+    // Status has its own rules (PM acceptance, invoices), so it never goes in as
+    // a plain field. Set by the workflow only: the PM's response and delivery.
+    const requestedStatus = body.projectStatus || body.status;
+    for (const field of ["status", "projectStatus", "pmStatus", "pmStatusNote", "pmStatusAt", "pmDeliveredAt"]) {
+      delete body[field];
+    }
+    let statusChange = null;
+    if (requestedStatus) {
+      const current = await Project.findById(req.params.id)
+        .select("status projectStatus pmStatus dateOfDelivery")
+        .lean();
+      if (!current) return res.status(404).json({ message: "Project not found" });
+      statusChange = await planClientStatus(current, requestedStatus);
+      if (statusChange) {
+        body.status = body.projectStatus = statusChange.status;
+        if (statusChange.status === CLIENT_STATUS.DELIVERED && !body.dateOfDelivery && !current.dateOfDelivery) {
+          body.dateOfDelivery = new Date();
+        }
+      }
+    }
 
     // Project ID (e.g. PT25260050) is editable by Admin and Sales. It is the key
     // that links this project to its PM copy (VMSProject) and its vendor jobs,
@@ -422,13 +447,15 @@ router.put("/:id", async (req, res) => {
         console.error("Failed to carry Project ID change to PM/jobs:", linkError.message);
       }
     }
+    await statusChange?.apply();
     res.json(project);
 
     // Language pairs and files are usually filled in after creation, so keep the
     // PM's pending copy in sync.
     await syncVmsIncoming(project._id);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    if (res.headersSent) return console.error("After project update:", error.message);
+    res.status(error.statusCode || 400).json({ message: error.message });
   }
 });
 

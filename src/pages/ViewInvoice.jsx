@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Printer, FileText } from 'lucide-react';
 import { getInvoice } from '../lib/invoiceApi';
+import { invoiceLabel, projectStatusStyle } from '../lib/projectStatus';
+import { useAutoRefresh } from '../lib/useAutoRefresh';
 
 export default function ViewInvoice() {
   const { id } = useParams();
@@ -22,6 +24,8 @@ export default function ViewInvoice() {
     };
     fetchInvoice();
   }, [id]);
+
+  useAutoRefresh(async () => setInvoice(await getInvoice(id)), { enabled: Boolean(invoice) });
 
   if (loading) {
     return (
@@ -106,13 +110,8 @@ export default function ViewInvoice() {
                 </div>
                 <div className="flex justify-between items-center pt-1">
                   <span className="font-bold text-slate-400 text-xs uppercase tracking-wider">Status</span>
-                  <span className={`px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                    invoice.status === 'Paid' ? 'bg-emerald-100 text-emerald-700' :
-                    invoice.status === 'Pending' ? 'bg-amber-100 text-amber-700' :
-                    invoice.status === 'Draft' ? 'bg-slate-100 text-slate-600' :
-                    'bg-rose-100 text-rose-700'
-                  }`}>
-                    {invoice.status}
+                  <span className={`px-3 py-1 rounded-full text-[11px] font-bold border ${projectStatusStyle(invoiceLabel(invoice.status))}`}>
+                    {invoiceLabel(invoice.status)}
                   </span>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 import express from "express";
 import Job from "../../models/Job.js";
-import Invoice from "../../models/Invoice.js";
+import VendorInvoice from "../models/VendorInvoice.js";
 import vmsAuth from "../middleware/vmsAuth.js";
 
 const router = express.Router();
@@ -21,7 +21,7 @@ router.get("/dashboard/:code", async (req, res, next) => {
       ],
     });
     const completed = await Job.countDocuments({ vendorCode: code, vendorStatus: { $in: ["Accepted", "Approved"] } });
-    const pendingInvoices = await Invoice.countDocuments({ supplierNo: code, status: "Pending" });
+    const pendingInvoices = await VendorInvoice.countDocuments({ vendorCode: code, status: { $nin: ["Paid", "Rejected", "Draft"] } });
     
     // 2. Fetch Recent Job Offers
     const rawOffers = await Job.find({ vendorCode: code, vendorStatus: "Pending" })

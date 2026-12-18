@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { clientStatusOf, isPmDelivered } from "../utils/workflowStatus.js";
 
 const TaskSchema = new mongoose.Schema({
   taskName: { type: String, trim: true },
@@ -96,9 +97,27 @@ const ProjectSchema = new mongoose.Schema(
     },
     pmStatusNote: { type: String, trim: true, default: "" },
     pmStatusAt: { type: Date, default: null },
+    // When the PM handed the finished files over. The client-facing status only
+    // moves on once Admin / Sales mark the project "Delivered to Client".
+    pmDeliveredAt: { type: Date, default: null },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    // Every API response carries the workflow status, including for projects
+    // saved with one of the older status values.
+    toJSON: {
+      transform: (_doc, ret) => withClientStatus(ret),
+    },
+  }
 );
+
+export function withClientStatus(project) {
+  if (!("status" in project) && !("projectStatus" in project)) return project; // partial select
+  const pmDelivered = isPmDelivered(project);
+  project.status = project.projectStatus = clientStatusOf(project);
+  project.pmDelivered = pmDelivered;
+  return project;
+}
 
 ProjectSchema.pre("save", async function (next) {
   if (!this.projectId) {

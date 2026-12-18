@@ -20,17 +20,18 @@ export async function flagAdminProjectPmStatus(projectIdStr, pmStatus, note = ""
   }
 }
 
-// Mirror a downstream status change (e.g. the vendor completed the work) onto
-// the Admin's own status fields.
-export async function syncAdminProjectStatus(projectIdStr, status) {
-  if (!projectIdStr || !status) return;
+// The PM handed the project over (or took it back). This only tells Admin / Sales
+// that the files are ready: "Delivered to Client" and the invoice stages after it
+// are theirs to set, and must never be overwritten from the PM side.
+export async function flagAdminProjectPmDelivery(projectIdStr, delivered) {
+  if (!projectIdStr) return;
   try {
-    await Project.findOneAndUpdate(
-      { projectId: projectIdStr },
-      { status, projectStatus: status }
+    await Project.updateOne(
+      { projectId: projectIdStr, ...(delivered ? { pmDeliveredAt: null } : {}) },
+      { pmDeliveredAt: delivered ? new Date() : null }
     );
   } catch (error) {
-    console.error("Failed to sync admin project status:", error.message);
+    console.error("Failed to flag admin project delivery:", error.message);
   }
 }
 
@@ -64,10 +65,6 @@ export async function syncAdminProjectDeliverables(vmsProject) {
     }
 
     const update = {};
-    if (vmsProject.status) {
-      update.status = vmsProject.status;
-      update.projectStatus = vmsProject.status;
-    }
     if (uniqueFiles.length > 0) {
       update.completedFiles = uniqueFiles;
       update.deliveredFiles = uniqueFiles;

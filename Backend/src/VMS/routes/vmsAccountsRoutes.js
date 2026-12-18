@@ -3,17 +3,15 @@
 // active accountant. Invoice decisions (approve / reject / pay) are dedicated
 // endpoints with server-enforced transitions, rather than the generic
 // PUT /api/vms/vendor-invoices/:id, so a payout can't skip approval or the
-// 45-day hold, and two people can't pay the same invoice twice.
+// payment hold, and two people can't pay the same invoice twice.
 import express from "express";
 import VendorInvoice from "../models/VendorInvoice.js";
 import VMSUser from "../models/VMSUser.js";
-import Job from "../../models/Job.js";
 import vmsAuth from "../middleware/vmsAuth.js";
+import { holdEnd, holdLabel, payoutDueDate, isPayoutDue } from "../../utils/workflowStatus.js";
+import { syncJobsFromInvoice, releaseJobsOfInvoice, feesApproval } from "../utils/invoiceJobs.js";
 
 const router = express.Router();
-
-export const PAYOUT_HOLD_DAYS = 45;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const isAccountantRole = (role) =>
   ["accountant", "accounts"].includes(String(role || "").toLowerCase());
@@ -27,40 +25,7 @@ const STATUS_FILTERS = {
   Rejected: { status: "Rejected" },
 };
 
-// Invoices approved before approvedAt was recorded fall back to updatedAt,
-// matching getInvoiceMaturity() in the frontend.
-const payoutDueDate = (invoice) => {
-  if (invoice.payoutDueDate) return new Date(invoice.payoutDueDate);
-  const approvedAt = invoice.approvedAt || invoice.updatedAt;
-  return approvedAt ? new Date(new Date(approvedAt).getTime() + PAYOUT_HOLD_DAYS * DAY_MS) : null;
-};
-
-const isMatured = (invoice, now = new Date()) => {
-  const due = payoutDueDate(invoice);
-  return Boolean(due) && due <= now;
-};
-
 const actorName = (user) => user.name || user.email;
-
-// Jobs an invoice bills for, from every place the vendor portal records them.
-const linkedJobIds = (invoice) =>
-  [
-    ...new Set(
-      [invoice.job, ...(invoice.jobs || []), ...(invoice.particulars || []).map((p) => p.jobId)]
-        .filter(Boolean)
-        .map(String)
-    ),
-  ].filter((id) => /^[a-f\d]{24}$/i.test(id));
-
-const updateLinkedJobs = async (invoice, update) => {
-  const ids = linkedJobIds(invoice);
-  if (!ids.length) return;
-  try {
-    await Job.updateMany({ _id: { $in: ids } }, update);
-  } catch (error) {
-    console.error("Failed to sync jobs for invoice", invoice.invoiceNo, error.message);
-  }
-};
 
 // Atomic status move: only succeeds if the invoice is still in one of `from`.
 // Returns the updated invoice, or sends the right error and returns null.
@@ -184,7 +149,7 @@ router.get("/summary", async (_req, res, next) => {
       if (inv.status === "Approved") {
         counts.approved += 1;
         amounts.approved += total;
-        if (isMatured(inv, now)) {
+        if (isPayoutDue(inv, now)) {
           counts.matured += 1;
           amounts.matured += total;
         }
@@ -199,7 +164,7 @@ router.get("/summary", async (_req, res, next) => {
       }
     }
 
-    res.json({ counts, amounts, holdDays: PAYOUT_HOLD_DAYS });
+    res.json({ counts, amounts });
   } catch (error) {
     next(error);
   }
@@ -214,7 +179,16 @@ router.get("/invoices", async (req, res, next) => {
   try {
     const filter = STATUS_FILTERS[req.query.status] || {};
     const invoices = await VendorInvoice.find(filter).sort({ createdAt: -1 });
-    res.json(invoices);
+    // Open invoices also say whether the PM has approved the fees yet.
+    res.json(
+      await Promise.all(
+        invoices.map(async (inv) =>
+          PENDING_STATUSES.includes(inv.status)
+            ? { ...inv.toJSON(), feesApproval: (await feesApproval(inv)).state }
+            : inv
+        )
+      )
+    );
   } catch (error) {
     next(error);
   }
@@ -233,10 +207,11 @@ router.get("/invoices/:id", async (req, res, next) => {
 router.post("/invoices/:id/approve", async (req, res, next) => {
   try {
     const approvedAt = new Date();
+    const terms = await VendorInvoice.findById(req.params.id).select("holdDuration holdUnit").lean();
     const invoice = await transition(req, res, PENDING_STATUSES, {
       status: "Approved",
       approvedAt,
-      payoutDueDate: new Date(approvedAt.getTime() + PAYOUT_HOLD_DAYS * DAY_MS),
+      payoutDueDate: holdEnd(approvedAt, terms || {}),
       approvedBy: actorName(req.accountant),
       rejectionReason: "",
       rejectedAt: null,
@@ -281,14 +256,25 @@ router.post("/invoices/:id/pay", async (req, res, next) => {
 
     const existing = await VendorInvoice.findById(req.params.id).lean();
     if (!existing) return res.status(404).json({ message: "Invoice not found" });
-    if (existing.status === "Approved" && !isMatured(existing)) {
-      const due = payoutDueDate(existing);
+    if (["Pending", "Unpaid", "Processing", "Overdue"].includes(existing.status)) {
+      // The PM approving the fees of every task is what clears an invoice for payment.
+      const { state, waiting } = await feesApproval(existing);
+      if (state === "pending") {
+        return res.status(409).json({ message: `The PM has not approved the fees yet for: ${waiting.join(", ")}.` });
+      }
+      if (state === "unlinked") {
+        return res.status(409).json({
+          message: "This invoice is not linked to any task, so no PM can approve it. Approve it here first.",
+        });
+      }
+    }
+    if (existing.status !== "Paid" && existing.status !== "Rejected" && !isPayoutDue(existing)) {
       return res.status(409).json({
-        message: `This invoice is in its ${PAYOUT_HOLD_DAYS}-day hold until ${due.toDateString()}.`,
+        message: `This invoice is in its ${holdLabel(existing)} hold until ${payoutDueDate(existing).toDateString()}.`,
       });
     }
 
-    const invoice = await transition(req, res, ["Approved"], {
+    const invoice = await transition(req, res, ["Approved", "Pending", "Unpaid", "Processing", "Overdue"], {
       status: "Paid",
       paymentReference,
       paidAmount,
@@ -299,8 +285,8 @@ router.post("/invoices/:id/pay", async (req, res, next) => {
     }, "paid");
     if (!invoice) return;
 
+    await syncJobsFromInvoice(invoice);
     res.json(invoice);
-    await updateLinkedJobs(invoice, { paymentStatus: "Paid" });
   } catch (error) {
     next(error);
   }
@@ -317,8 +303,8 @@ router.delete("/invoices/:id", async (req, res, next) => {
         ? res.status(409).json({ message: "Paid invoices cannot be deleted." })
         : res.status(404).json({ message: "Invoice not found" });
     }
+    await releaseJobsOfInvoice(invoice);
     res.json({ message: "Invoice deleted successfully" });
-    await updateLinkedJobs(invoice, { invoiceId: null, paymentStatus: "Not Invoiced" });
   } catch (error) {
     next(error);
   }

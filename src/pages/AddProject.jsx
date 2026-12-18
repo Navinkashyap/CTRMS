@@ -11,6 +11,7 @@ import { getUnits } from '../lib/unitApi';
 import { getServices } from '../lib/serviceApi';
 import { calcGst, isClientSameState } from '../lib/gst';
 import { sortAlpha } from '../lib/sortOptions';
+import { NEW_PROJECT_STATUSES, STATUS, statusOptions } from '../lib/projectStatus';
 
 const DEFAULT_TRANSLATION_TASKS = [
   { taskName: 'Translation', rate: 1 },
@@ -98,6 +99,7 @@ export default function AddProject() {
   const [unitsList, setUnitsList] = useState([]);
   const [services, setServices] = useState([]);
 
+  const [statusEdited, setStatusEdited] = useState(false);
   const [formData, setFormData] = useState(() => {
     const base = {
       projectName: '',
@@ -107,7 +109,7 @@ export default function AddProject() {
       clientContact: '',
       clientPO: '',
       clientProjectCode: '',
-      projectStatus: 'In Progress',
+      projectStatus: STATUS.ADDED,
       isProgramGroup: false,
       programName: '',
       amount: '',
@@ -220,7 +222,7 @@ export default function AddProject() {
               clientContact: editData.clientContact?._id || editData.clientContact || '',
               clientPO: editData.clientPO || '',
               clientProjectCode: editData.clientProjectCode || '',
-              projectStatus: editData.projectStatus || editData.status || 'In Progress',
+              projectStatus: editData.projectStatus || STATUS.ADDED,
               isProgramGroup: editData.isProgramGroup || false,
               programName: editData.programName || '',
               amount: editData.amount || '',
@@ -511,6 +513,11 @@ export default function AddProject() {
     );
   };
 
+  // A draft kept in the browser may still hold a status from before this workflow.
+  const projectStatus =
+    isEditMode || NEW_PROJECT_STATUSES.includes(formData.projectStatus) ? formData.projectStatus : STATUS.ADDED;
+  const statusChoices = isEditMode ? statusOptions(projectStatus) : NEW_PROJECT_STATUSES;
+
   const preparePayload = () => ({
     ...formData,
     // Files go through the upload endpoint, not the project payload.
@@ -520,7 +527,9 @@ export default function AddProject() {
     service: formData.targets && formData.targets.length > 0 ? formData.targets[0].service : '',
     budget: formData.amount || '',
     deadline: formData.dueDate || '',
-    status: formData.projectStatus || 'In Progress',
+    // Editing: sent only when changed here, so saving can't undo a change the PM
+    // or an invoice made meanwhile.
+    projectStatus: isEditMode && !statusEdited ? undefined : projectStatus,
     targets: formData.targets.map((t) => ({
       ...t,
       tasks: t.tasks.map((task) => ({
@@ -559,7 +568,7 @@ export default function AddProject() {
       navigate('/projects');
     } catch (error) {
       console.error(error);
-      alert(isEditMode ? 'Failed to update project' : 'Failed to create project');
+      alert(error?.response?.data?.message || (isEditMode ? 'Failed to update project' : 'Failed to create project'));
     } finally {
       setUploadingFiles(false);
     }
@@ -654,15 +663,14 @@ export default function AddProject() {
               <div className="ap-field">
                 <label className="ap-label">Status</label>
                 <select
-                  value={formData.projectStatus}
-                  onChange={(e) => handleInputChange('projectStatus', e.target.value)}
+                  value={projectStatus}
+                  onChange={(e) => {
+                    setStatusEdited(true);
+                    handleInputChange('projectStatus', e.target.value);
+                  }}
                   className="ap-input"
                 >
-                  <option value="On Hold">On Hold</option>
-                  <option value="Project being created">Project being created</option>
-                  <option value="Not Started">Not Started</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Completed">Completed</option>
+                  {statusChoices.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
               {/* Client */}

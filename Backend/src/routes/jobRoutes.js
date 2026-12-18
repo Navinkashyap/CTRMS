@@ -4,6 +4,8 @@ import { createS3Uploader, uploadedFileUrl } from "../utils/s3Upload.js";
 
 import Job from "../models/Job.js";
 import VMSProject from "../VMS/models/VMSProject.js";
+import vmsAuth from "../VMS/middleware/vmsAuth.js";
+import { withTaskCode, withTaskCodes } from "../utils/taskCode.js";
 import { transferDeliverablesToNextTask, getSequentialTaskContext } from "../utils/sequentialFileTransfer.js";
 
 const router = express.Router();
@@ -21,6 +23,16 @@ const VENDOR_STATUS_ALIASES = { Approved: "Accepted" };
 const REVIEW_VERDICTS = ["Accepted", "Rejected", "Changes Requested"];
 // Statuses from which the vendor may (re)submit deliverables.
 const SUBMITTABLE = ["In Progress", "Rejected", "Changes Requested"];
+
+// Set only by their own flows — vendor invoices, Accounts' payment and the PM's
+// fee approval below — never through a general PO save.
+const WORKFLOW_FIELDS = ["taskCode", "invoiceId", "paymentStatus", "feesApprovedAt", "feesApprovedBy", "acceptedAt"];
+const stripWorkflowFields = (data) => WORKFLOW_FIELDS.forEach((field) => delete data[field]);
+
+const priceChanged = (job, updates) =>
+  ["totalAmount", "unitPrice"].some(
+    (k) => updates[k] !== undefined && (parseFloat(updates[k]) || 0) !== (parseFloat(job[k]) || 0)
+  ) || (updates.poCurrency !== undefined && updates.poCurrency !== job.poCurrency);
 
 const hasSubmitted = (job) => Boolean(job.submittedAt) || job.vendorStatus === "Completed";
 
@@ -204,7 +216,7 @@ router.get("/", async (req, res, next) => {
     if (basePo) filter.basePo = basePo;
 
     const jobs = await Job.find(filter).sort({ createdAt: -1 });
-    res.json(jobs);
+    res.json(await withTaskCodes(jobs));
   } catch (error) {
     next(error);
   }
@@ -217,7 +229,7 @@ router.get("/po/:po", async (req, res, next) => {
     if (!job) {
       return res.status(404).json({ message: "Purchase order not found" });
     }
-    res.json(job);
+    res.json(await withTaskCode(job));
   } catch (error) {
     next(error);
   }
@@ -230,7 +242,7 @@ router.get("/:id", async (req, res, next) => {
     if (!job) {
       return res.status(404).json({ message: "Job not found" });
     }
-    res.json(job);
+    res.json(await withTaskCode(job));
   } catch (error) {
     next(error);
   }
@@ -280,6 +292,9 @@ router.post("/", async (req, res, next) => {
     }
     if (!data.basePo) data.basePo = deriveBasePo(data.po, data.vendorCode);
 
+    stripWorkflowFields(data);
+    data.taskCode = (await withTaskCode(data)).taskCode;
+
     // Two PMs assigning vendors at the same moment can mint the same number;
     // the unique index catches it, so just take the next one and retry.
     for (let attempt = 0; ; attempt++) {
@@ -312,8 +327,27 @@ router.put("/:id", async (req, res, next) => {
       return res.status(404).json({ message: "Job not found" });
     }
 
+    stripWorkflowFields(updates);
+
     if (updates.vendorStatus) {
       updates.vendorStatus = VENDOR_STATUS_ALIASES[updates.vendorStatus] || updates.vendorStatus;
+    }
+    const isInvoiced = Boolean(job.invoiceId) || job.paymentStatus !== "Not Invoiced";
+    if (isInvoiced && updates.vendorStatus && updates.vendorStatus !== job.vendorStatus) {
+      return res.status(409).json({
+        message: `${job.po} is already ${job.paymentStatus === "Paid" ? "paid" : "invoiced"}, so its status can't be changed.`,
+      });
+    }
+    if (job.paymentStatus === "Paid" && priceChanged(job, updates)) {
+      return res.status(409).json({ message: `${job.po} is already paid, so its rate and quantity can't be changed.` });
+    }
+    // Approved fees stand only for the work and the price the PM approved.
+    if (
+      job.feesApprovedAt &&
+      (priceChanged(job, updates) || (updates.vendorStatus && updates.vendorStatus !== "Accepted"))
+    ) {
+      updates.feesApprovedAt = null;
+      updates.feesApprovedBy = "";
     }
     // Several screens mirror the vendor-facing status into `status` too
     // ("Completed", "Approved", "Rejected"). `status` is the PO's own lifecycle,
@@ -351,6 +385,7 @@ router.put("/:id", async (req, res, next) => {
         reviewStatus: "",
         reviewedAt: null,
         cancelledAt: null,
+        acceptedAt: null,
         pmFeedback: updates.pmFeedback ?? "",
       });
     }
@@ -367,7 +402,11 @@ router.put("/:id", async (req, res, next) => {
       updates.rejectedAt = null;
     }
 
+    // Moved to another task: the old ID no longer applies.
+    const moved = ["taskId", "targetId"].some((k) => updates[k] !== undefined && String(updates[k]) !== String(job[k]));
     Object.assign(job, updates);
+    if (moved) job.taskCode = "";
+    if (!job.taskCode) job.taskCode = (await withTaskCode(job)).taskCode || "";
     await job.save();
 
     // Trigger sequential file transfer if task is completed or approved
@@ -394,6 +433,31 @@ router.delete("/:id", async (req, res, next) => {
   }
 });
 
+// POST /api/jobs/:id/approve-fees — the PM signs off the vendor's fee for accepted work
+router.post("/:id/approve-fees", vmsAuth, async (req, res, next) => {
+  try {
+    if (String(req.vmsAuth?.role || "").toLowerCase() !== "project_manager") {
+      return res.status(403).json({ message: "Only a Project Manager can approve fees." });
+    }
+    const job = await Job.findById(req.params.id);
+    if (!job) return res.status(404).json({ message: "Job not found" });
+    if (job.vendorStatus !== "Accepted") {
+      return res.status(409).json({ message: "Accept the vendor's delivery before approving the fees." });
+    }
+    if (!(parseFloat(job.totalAmount) > 0)) {
+      return res.status(409).json({ message: "The vendor's rate is not set. Enter the rate first, then approve the fees." });
+    }
+    if (!job.feesApprovedAt) {
+      job.feesApprovedAt = new Date();
+      job.feesApprovedBy = req.vmsAuth.name || req.vmsAuth.email || "Project Manager";
+      await job.save();
+    }
+    res.json(job);
+  } catch (error) {
+    next(error);
+  }
+});
+
 // PUT /api/jobs/:id/respond — vendor accepts or rejects a pending offer
 router.put("/:id/respond", async (req, res, next) => {
   try {
@@ -413,6 +477,7 @@ router.put("/:id/respond", async (req, res, next) => {
     if (action === "accept") {
       job.vendorStatus = "In Progress";
       job.startDate = new Date().toISOString().split("T")[0];
+      job.acceptedAt = new Date();
     } else {
       job.vendorStatus = "Rejected";
       job.rejectedAt = new Date();

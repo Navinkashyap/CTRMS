@@ -33,6 +33,7 @@ import {
 } from "./projectRoutes.js";
 import { upload as clientDocumentUpload, takeDocumentNames } from "./clientRoutes.js";
 import { uploadedFileUrl } from "../utils/s3Upload.js";
+import { initialClientStatus } from "../utils/clientStatusSync.js";
 import { requireAuth, requireRole, requirePermission } from "../middleware/auth.js";
 
 const router = express.Router();
@@ -464,7 +465,8 @@ router.get("/projects/:id", requireAuth, requirePermission("projects", "view"), 
 
 router.post("/projects", requireAuth, requirePermission("projects", "create"), async (req, res, next) => {
   try {
-    const project = await Project.create(req.body);
+    const status = initialClientStatus(req.body.projectStatus || req.body.status);
+    const project = await Project.create({ ...req.body, status, projectStatus: status });
     res.status(201).json(project);
 
     // Same as the admin's own create route: mirror into the VMS "incoming"

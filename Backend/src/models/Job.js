@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { pmTaskStatus, vendorTaskStatus } from "../utils/workflowStatus.js";
 
 const jobTaskSchema = new mongoose.Schema(
   {
@@ -45,6 +46,9 @@ const jobSchema = new mongoose.Schema(
     isFirstTask: { type: Boolean, default: true },
     isWaitingForPrevious: { type: Boolean, default: false },
     previousTaskName: { type: String, trim: true, default: "" },
+    // The task's own ID as vendors see it, e.g. PT25260010/#1/I. `projectId`
+    // stays the plain project number, which queries and invoices match on.
+    taskCode: { type: String, trim: true, default: "" },
 
     project: { type: mongoose.Schema.Types.ObjectId, ref: "VMSProject", default: null },
     projectId: { type: String, trim: true, default: "" },
@@ -121,6 +125,13 @@ const jobSchema = new mongoose.Schema(
     // PM reassigns/republishes it. Lets the PM see *that* and *when* a vendor
     // said no instead of the rejection being silently invisible.
     rejectedAt: { type: Date, default: null },
+    // Set when the vendor takes the offer, so a task cancelled later can still
+    // be shown to them (offers closed because someone else accepted are not).
+    acceptedAt: { type: Date, default: null },
+
+    // The PM signing off what the vendor may be paid. Accounts can't pay without it.
+    feesApprovedAt: { type: Date, default: null },
+    feesApprovedBy: { type: String, trim: true, default: "" },
 
     // Reference/working files the vendor can download for this job. Copied
     // from the project at PO-creation time (see poRoutes/PMPO) rather than
@@ -134,8 +145,16 @@ const jobSchema = new mongoose.Schema(
     invoiceId: { type: mongoose.Schema.Types.Mixed, default: null },
     paymentStatus: { type: String, enum: ["Not Invoiced", "Invoiced", "Paid"], default: "Not Invoiced" },
   },
-  { timestamps: true }
+  { timestamps: true, id: false, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
+
+// The same record, worded for each portal.
+jobSchema.virtual("pmTaskStatus").get(function () {
+  return pmTaskStatus(this);
+});
+jobSchema.virtual("vendorTaskStatus").get(function () {
+  return vendorTaskStatus(this);
+});
 
 // A dependent task can be accepted at any time, but it must never read
 // "In Progress" until the previous task's output files have reached it.

@@ -78,7 +78,7 @@ export default function DashboardInsights() {
         <StatCard icon={CheckCircle2} label="Completed Projects" value={cards.completed.toLocaleString()} sub="Delivered projects" gradient="from-emerald-500 to-teal-600" onClick={() => navigate("/projects")} />
         <StatCard icon={ClipboardCheck} label="PO Received" value={cards.poReceived.toLocaleString()} sub="Projects with a client PO" gradient="from-violet-500 to-purple-600" onClick={() => navigate("/projects")} />
         <StatCard icon={Receipt} label="Pending Invoices" value={cards.pendingInvoices.count.toLocaleString()} sub={pendingSub || "Nothing pending"} gradient="from-amber-500 to-orange-600" onClick={() => navigate("/invoice")} />
-        <StatCard icon={FilePlus2} label="To Be Invoiced" value={cards.toBeInvoiced.toLocaleString()} sub="Completed, no invoice yet" gradient="from-rose-500 to-pink-600" onClick={() => navigate("/projects")} />
+        <StatCard icon={FilePlus2} label="To Be Invoiced" value={cards.toBeInvoiced.toLocaleString()} sub="Delivered, no invoice yet" gradient="from-rose-500 to-pink-600" onClick={() => navigate("/projects")} />
       </div>
 
       {/* Revenue per currency */}

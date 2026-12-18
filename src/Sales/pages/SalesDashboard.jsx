@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { getClients, getProjects, getSalesSummary } from "../lib/salesApi";
 import { getCurrentUser } from "../../lib/authApi";
+import { isProjectDone } from "../../lib/projectStatus";
 import { hasSalesPermission, isSalesManager } from "../lib/permissions";
 
 const STATS_GRID_COLS = {
@@ -81,7 +82,7 @@ export default function SalesDashboard() {
   }, []);
 
   const projectBreakdown = useMemo(() => {
-    const completed = projectsList.filter((p) => p.status === "Completed").length;
+    const completed = projectsList.filter((p) => isProjectDone(p.status)).length;
     const pending = projectsList.length - completed;
     return { completed, pending };
   }, [projectsList]);
@@ -126,7 +127,7 @@ export default function SalesDashboard() {
       icon: Layers,
       gradient: "from-purple-500 to-violet-600",
       path: "/sales/projects",
-      subLeft: { dot: "bg-emerald-500", text: `${projectBreakdown.completed} Completed` },
+      subLeft: { dot: "bg-emerald-500", text: `${projectBreakdown.completed} Delivered` },
       subRight: { dot: "bg-amber-500", text: `${projectBreakdown.pending} Pending` },
     },
     !isSalesManager() && {
