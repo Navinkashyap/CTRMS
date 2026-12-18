@@ -113,7 +113,31 @@ const ProjectForm = () => {
       .catch(() => {});
   }, [form.client, location.state?.createdContact]);
 
-  const sortedClients = useMemo(() => [...clients].sort((a, b) => byNameAsc(b, a)), [clients]);
+  const sortedClients = useMemo(() => {
+    const normalizeClientKey = (value) =>
+      String(value || "")
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+
+    const byId = new Map();
+    for (const c of clients) {
+      const id = c?._id || c?.id;
+      if (id && !byId.has(id)) byId.set(id, c);
+    }
+    const byName = new Map();
+    for (const c of byId.values()) {
+      const nameKey = normalizeClientKey(c.name);
+      if (!nameKey) continue;
+      const existing = byName.get(nameKey);
+      const id = c._id || c.id;
+      if (!existing || id === form.client) {
+        byName.set(nameKey, c);
+      }
+    }
+    return [...byName.values()].sort((a, b) => byNameAsc(b, a));
+  }, [clients, form.client]);
   const sortedContacts = useMemo(() => [...contacts].sort((a, b) => byFirstNameAsc(b, a)), [contacts]);
 
   const navigateToQuickCreate = (targetPath) => {

@@ -13,8 +13,14 @@ router.get("/dashboard/:code", async (req, res, next) => {
     
     // 1. Calculate Stats
     const jobOffers = await Job.countDocuments({ vendorCode: code, vendorStatus: "Pending" });
-    const inProgress = await Job.countDocuments({ vendorCode: code, vendorStatus: { $in: ["In Progress", "On Hold"] } });
-    const completed = await Job.countDocuments({ vendorCode: code, vendorStatus: "Completed" });
+    const inProgress = await Job.countDocuments({
+      vendorCode: code,
+      $or: [
+        { vendorStatus: { $in: ["In Progress", "On Hold", "Completed", "Pending Review", "Changes Requested"] } },
+        { vendorStatus: "Rejected", submittedAt: { $ne: null } },
+      ],
+    });
+    const completed = await Job.countDocuments({ vendorCode: code, vendorStatus: { $in: ["Accepted", "Approved"] } });
     const pendingInvoices = await Invoice.countDocuments({ supplierNo: code, status: "Pending" });
     
     // 2. Fetch Recent Job Offers
@@ -39,7 +45,8 @@ router.get("/dashboard/:code", async (req, res, next) => {
       if (job.vendorStatus === "Pending") action = `New job offer received: ${job.po}`;
       else if (job.vendorStatus === "On Hold") action = `Job ${job.po} on hold, waiting for previous task files`;
       else if (job.vendorStatus === "In Progress") action = `Started working on job ${job.po}`;
-      else if (job.vendorStatus === "Completed") action = `Completed job ${job.po}`;
+      else if (job.vendorStatus === "Completed") action = `Submitted deliverables for ${job.po} (Pending Review)`;
+      else if (job.vendorStatus === "Accepted" || job.vendorStatus === "Approved") action = `Completed job ${job.po}`;
       
       return {
         action,

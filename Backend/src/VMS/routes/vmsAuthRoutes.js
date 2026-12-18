@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import VMSUser from "../models/VMSUser.js";
 import Vendor from "../../models/Vendor.js";
 import vmsAuth from "../middleware/vmsAuth.js";
+import { generateNextVendorCode } from "../utils/vendorCode.js";
 
 const router = express.Router();
 
@@ -14,21 +15,6 @@ const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
 // ─── Generate JWT Token ─────────────────────────────────────────────────────
 const generateToken = (payload) => {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
-};
-
-// Generate the next available vendor code for a given prefix (e.g. "V-", "G-").
-// Uses the highest existing numeric suffix rather than a document count, so a
-// deleted vendor can never cause the next code to collide with one still in use.
-const generateNextVendorCode = async (prefix) => {
-  const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const matching = await Vendor.find({ code: { $regex: `^${escapedPrefix}\\d+$` } })
-    .select("code")
-    .lean();
-  const maxNumber = matching.reduce((max, v) => {
-    const n = parseInt(v.code.slice(prefix.length), 10);
-    return Number.isFinite(n) && n > max ? n : max;
-  }, 0);
-  return `${prefix}${maxNumber + 1}`;
 };
 
 // ─── POST /api/vms/auth/login ─── Unified login: VM, PM, Accounts & Vendor ───
@@ -69,6 +55,11 @@ router.post("/login", async (req, res, next) => {
       type: "vms_user",
     });
 
+    let linkedVendor = null;
+    if ((user.role || "").toLowerCase() === "vendor") {
+      linkedVendor = await Vendor.findOne({ email: user.email }).select("code profilePicture").lean();
+    }
+
     return res.json({
       message: "Login successful",
       token,
@@ -77,6 +68,8 @@ router.post("/login", async (req, res, next) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        ...(linkedVendor?.code ? { code: linkedVendor.code } : {}),
+        ...(linkedVendor?.profilePicture ? { profilePicture: linkedVendor.profilePicture } : {}),
       },
     });
   } catch (error) {
@@ -159,6 +152,11 @@ async function vendorLogin(req, res, next) {
         type: "vms_user",
       });
 
+      let linkedVendor = null;
+      if ((vmsUser.role || "").toLowerCase() === "vendor") {
+        linkedVendor = await Vendor.findOne({ email: vmsUser.email }).select("code profilePicture").lean();
+      }
+
       return res.json({
         message: "Login successful",
         token,
@@ -167,6 +165,8 @@ async function vendorLogin(req, res, next) {
           name: vmsUser.name,
           email: vmsUser.email,
           role: vmsUser.role,
+          ...(linkedVendor?.code ? { code: linkedVendor.code } : {}),
+          ...(linkedVendor?.profilePicture ? { profilePicture: linkedVendor.profilePicture } : {}),
         },
       });
     }

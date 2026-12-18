@@ -109,6 +109,11 @@ const vendorSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    chatPlatform: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     remark: {
       type: String,
       trim: true,
