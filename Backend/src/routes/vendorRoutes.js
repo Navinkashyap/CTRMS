@@ -1,42 +1,22 @@
 import express from "express";
-import multer from "multer";
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
+import { createS3Uploader, uploadedFileUrl } from "../utils/s3Upload.js";
 import Vendor from "../models/Vendor.js";
 import VendorTranslationService from "../models/VendorTranslationService.js";
 import Job from "../models/Job.js";
 import VMSUser from "../VMS/models/VMSUser.js";
 import bcrypt from "bcryptjs";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const uploadsDir = path.join(__dirname, "../../uploads");
-
 const router = express.Router();
 
-// Multer setup for file uploads
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-    cb(null, uploadsDir);
-  },
-  filename: (_req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, uniqueSuffix + path.extname(file.originalname));
-  }
-});
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
-  fileFilter: (_req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif|webp|bmp|svg|avif|jfif|pdf|doc|docx/;
-    const ext = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mime = allowedTypes.test(file.mimetype);
-    if (ext || mime) cb(null, true);
-    else cb(new Error('Only images, PDFs and documents are allowed'));
-  }
+// Vendor documents go to S3 like other uploads: files kept on the server's own
+// disk are lost when it is redeployed or replaced.
+const upload = createS3Uploader({
+  folder: "sadminperfectras_vendor_documents",
+  allowedExtensions: [
+    ".jpeg", ".jpg", ".png", ".gif", ".webp", ".bmp", ".svg", ".avif", ".jfif",
+    ".pdf", ".doc", ".docx",
+  ],
+  maxFileSize: 5 * 1024 * 1024, // 5MB max
 });
 
 // Every uploadable document slot on the vendor profile
@@ -280,7 +260,7 @@ router.post("/code/:code/upload", upload.fields(
     const updates = {};
     for (const field of ['profilePicture', ...DOCUMENT_FIELDS]) {
       if (files[field] && files[field][0]) {
-        updates[field] = `/uploads/${files[field][0].filename}`;
+        updates[field] = uploadedFileUrl(files[field][0]);
       }
     }
 
