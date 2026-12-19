@@ -13,16 +13,19 @@ import {
 import { createClient, getClients, getNextMembershipCode, updateClient } from '../lib/clientApi';
 import { getTypes } from '../lib/typeApi';
 import { getMemberships } from '../lib/membershipApi';
-import { getCountries } from '../lib/countryApi';
-import { getStates } from '../lib/stateApi';
-import { getCities } from '../lib/cityApi';
+import { createCountry, getCountries } from '../lib/countryApi';
+import { createState, getStates } from '../lib/stateApi';
+import { createCity, getCities, updateCity } from '../lib/cityApi';
 import { countryCodes } from '../lib/countryCodes';
 import TypeSelectionDropdown from '../components/TypeSelectionDropdown';
 import {
   findCountry,
+  findCscCountry,
+  getCityOptions,
   getDefaultMasterLocation,
   getDefaultZip,
   getMasterCountryNames,
+  getStateOptions,
   getZipsForCity,
 } from '../lib/locationData';
 
@@ -30,21 +33,6 @@ const isActive = (item) => item?.status !== 'Inactive';
 const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
 const withCurrent = (options, current) =>
   current && !options.some((o) => sameText(o, current)) ? [current, ...options] : options;
-
-const uniqueActiveNames = (items = []) => {
-  const seen = new Set();
-  const result = [];
-  for (const item of items) {
-    if (!isActive(item)) continue;
-    const name = String(item?.name || '').trim();
-    if (!name) continue;
-    const key = name.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(name);
-  }
-  return result.sort((a, b) => a.localeCompare(b));
-};
 
 const DEFAULT_MEMBERSHIPS = [
   'CITLOB',
@@ -143,7 +131,7 @@ const SelectField = ({ value, onChange, required, disabled, children, className 
       onChange={onChange}
       required={required}
       disabled={disabled}
-      className={`${inputClass} appearance-none pr-9 cursor-pointer ${className}`}
+      className={`${inputClass} appearance-none pr-9 cursor-pointer disabled:bg-slate-50 disabled:cursor-not-allowed ${className}`}
     >
       {children}
     </select>
@@ -152,6 +140,89 @@ const SelectField = ({ value, onChange, required, disabled, children, className 
     </div>
   </div>
 );
+
+// Country / State / City picker with an "+ Add" that saves to the Admin masters.
+const LocationField = ({ label, value, options, onSelect, onAdd, disabled, placeholder, unlistedNote = '' }) => {
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const match = options.find((o) => sameText(o, value));
+
+  const close = () => {
+    setAdding(false);
+    setName('');
+    setError('');
+  };
+
+  const save = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onAdd(name.trim());
+      close();
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || `Unable to add ${label.toLowerCase()}.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider">{label}</label>
+        <button
+          type="button"
+          onClick={() => (adding ? close() : setAdding(true))}
+          disabled={disabled}
+          className="text-xs font-bold text-indigo-600 hover:text-indigo-800 disabled:text-slate-300 disabled:cursor-not-allowed"
+        >
+          {adding ? 'Cancel' : `+ Add ${label}`}
+        </button>
+      </div>
+
+      {adding ? (
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            autoFocus
+            className={inputClass}
+            placeholder={`New ${label.toLowerCase()} name`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                save();
+              }
+              if (e.key === 'Escape') close();
+            }}
+          />
+          <button
+            type="button"
+            onClick={save}
+            disabled={busy || !name.trim()}
+            className="px-3.5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold disabled:opacity-60"
+          >
+            {busy ? '...' : 'Save'}
+          </button>
+        </div>
+      ) : (
+        <SelectField value={match || value} onChange={(e) => onSelect(e.target.value)} disabled={disabled}>
+          <option value="" disabled>{placeholder}</option>
+          {/* A saved value outside the list stays visible but cannot be picked again. */}
+          {value && !match && <option value={value} disabled>{value}{unlistedNote}</option>}
+          {options.map((o) => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </SelectField>
+      )}
+      {error && <p className="mt-1.5 text-xs font-semibold text-rose-600">{error}</p>}
+    </div>
+  );
+};
 
 // Type-search Country Code with ONLY numeric code shown
 const NumericCountryCodeSearch = ({ value, onChange }) => {
@@ -362,57 +433,113 @@ export default function AddClient() {
     }));
   };
 
-  // Country, State, City mapped directly from Admin masters (Country.jsx, State.jsx, City.jsx)
+  // Country -> State -> City: each list only holds children of the selection above it.
   const countryOptions = useMemo(
     () => withCurrent(getMasterCountryNames(locationMasters.countries), formData.country),
     [locationMasters.countries, formData.country]
   );
 
-  const availableStates = useMemo(
-    () => withCurrent(uniqueActiveNames(locationMasters.states), formData.state),
-    [locationMasters.states, formData.state]
+  const stateOptions = useMemo(
+    () => getStateOptions(formData.country, locationMasters.states),
+    [formData.country, locationMasters.states]
   );
 
-  const availableCities = useMemo(
-    () => withCurrent(uniqueActiveNames(locationMasters.cities), formData.city),
-    [locationMasters.cities, formData.city]
+  const cityOptions = useMemo(
+    () => getCityOptions(formData.country, formData.state, locationMasters),
+    [formData.country, formData.state, locationMasters]
   );
+
+  const needsState = stateOptions.length > 0 && !formData.state;
 
   const availableZips = useMemo(
     () => getZipsForCity(formData.city, formData.country, formData.state),
     [formData.city, formData.country, formData.state]
   );
 
-  const handleCountryChange = (e) => {
-    const newCountry = e.target.value;
-    const countryObj = findCountry(newCountry);
-    const newCurrency = countryObj?.currency || 'USD';
+  const selectCountry = (country) => {
+    const newCurrency = findCountry(country)?.currency || 'USD';
 
-    setFormData((prev) => ({
+    setFormData((prev) =>
+      sameText(prev.country, country)
+        ? prev
+        : {
+            ...prev,
+            country,
+            state: '',
+            city: '',
+            zip: '',
+            currency: sameText(country, 'India') ? 'INR' : prev.currency || newCurrency,
+          }
+    );
+  };
+
+  const selectState = (state) => {
+    setFormData((prev) => (sameText(prev.state, state) ? prev : { ...prev, state, city: '', zip: '' }));
+  };
+
+  const selectCity = (city) => {
+    setFormData((prev) => ({ ...prev, city, zip: getDefaultZip(city, prev.country, prev.state) }));
+  };
+
+  const saveToMasters = (key, record) => {
+    setLocationMasters((prev) => ({
       ...prev,
-      country: newCountry,
-      currency: sameText(newCountry, 'India') ? 'INR' : prev.currency || newCurrency,
+      [key]: [...prev[key].filter((item) => item._id !== record._id), record],
     }));
   };
 
-  const handleStateChange = (e) => {
-    const newState = e.target.value;
+  const addCountry = async (name) => {
+    const iso = findCscCountry(name)?.isoCode;
+    const existing = getMasterCountryNames(locationMasters.countries).find(
+      (o) => sameText(o, name) || (iso && findCscCountry(o)?.isoCode === iso)
+    );
+    if (existing) return selectCountry(existing);
 
-    setFormData((prev) => ({
-      ...prev,
-      state: newState,
-    }));
+    const created = await createCountry({
+      name,
+      shortName: iso || name.slice(0, 3).toUpperCase(),
+      code: findCountry(name)?.code || formData.countryCode,
+    });
+    saveToMasters('countries', created);
+    selectCountry(created.name);
   };
 
-  const handleCityChange = (e) => {
-    const newCity = e.target.value;
-    const firstZip = getDefaultZip(newCity, formData.country, formData.state);
+  const addState = async (name) => {
+    const existing = stateOptions.find((o) => sameText(o, name));
+    if (existing) return selectState(existing);
 
-    setFormData((prev) => ({
-      ...prev,
-      city: newCity,
-      zip: firstZip,
-    }));
+    // State names are unique across all countries in the master.
+    const clash = locationMasters.states.find((s) => sameText(s.name, name));
+    if (clash) throw new Error(`"${clash.name}" already exists under ${clash.country}.`);
+
+    const created = await createState({
+      name,
+      shortName: name.slice(0, 2).toUpperCase(),
+      country: formData.country,
+    });
+    saveToMasters('states', created);
+    selectState(created.name);
+  };
+
+  const addCity = async (name) => {
+    const existing = cityOptions.find((o) => sameText(o, name));
+    if (existing) return selectCity(existing);
+
+    const district = stateOptions.length > 0 ? formData.state : formData.country;
+    // City names are unique in the master. A city whose district is just its own
+    // name was never linked to a state, so it can be linked now.
+    const master = locationMasters.cities.find((c) => sameText(c.name, name));
+    const isLinked =
+      master &&
+      (!sameText(master.district, master.name) ||
+        locationMasters.states.some((s) => sameText(s.name, master.district)));
+    if (isLinked) throw new Error(`"${master.name}" already exists under ${master.district}.`);
+
+    const saved = master
+      ? await updateCity(master._id, { district })
+      : await createCity({ name, shortName: name.slice(0, 3).toUpperCase(), district });
+    saveToMasters('cities', saved);
+    selectCity(saved.name);
   };
 
   // Drag and drop file handling
@@ -507,9 +634,9 @@ export default function AddClient() {
 
       formDataToSend.append('address', formData.address.trim());
       formDataToSend.append('country', formData.country.trim());
-      if (formData.state) formDataToSend.append('state', formData.state.trim());
+      formDataToSend.append('state', formData.state.trim());
       formDataToSend.append('city', formData.city.trim());
-      if (formData.zip) formDataToSend.append('zip', formData.zip.trim());
+      formDataToSend.append('zip', formData.zip.trim());
       formDataToSend.append('currency', formData.currency);
       formDataToSend.append('gstIn', formData.gstIn.trim());
       formDataToSend.append('vat', formData.vat.trim());
@@ -826,61 +953,38 @@ export default function AddClient() {
 
                 {/* Arranged in order: Country, State, City, ZIP Code */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* 1. Country Dropdown */}
-                  <FormField label="Country">
-                    <SelectField value={formData.country} onChange={handleCountryChange}>
-                      <option value="" disabled>Select Country</option>
-                      {countryOptions.map((name) => (
-                        <option key={name} value={name}>
-                          {name}
-                        </option>
-                      ))}
-                    </SelectField>
-                  </FormField>
+                  <LocationField
+                    label="Country"
+                    value={formData.country}
+                    options={countryOptions}
+                    onSelect={selectCountry}
+                    onAdd={addCountry}
+                    placeholder="Select Country"
+                  />
 
-                  {/* 2. State Dropdown (populated based on Country); free text when no list exists */}
-                  <FormField label="State">
-                    {availableStates.length > 0 ? (
-                      <SelectField value={formData.state} onChange={handleStateChange}>
-                        <option value="" disabled>Select State</option>
-                        {availableStates.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
-                          </option>
-                        ))}
-                      </SelectField>
-                    ) : (
-                      <input
-                        type="text"
-                        className={inputClass}
-                        placeholder="State"
-                        value={formData.state}
-                        onChange={(e) => updateField('state', e.target.value)}
-                      />
-                    )}
-                  </FormField>
+                  <LocationField
+                    key={formData.country}
+                    label="State"
+                    value={formData.state}
+                    options={stateOptions}
+                    onSelect={selectState}
+                    onAdd={addState}
+                    disabled={!formData.country}
+                    placeholder={formData.country ? 'Select State' : 'Select country first'}
+                    unlistedNote={` (not in ${formData.country})`}
+                  />
 
-                  {/* 3. City Dropdown (populated based on State); free text when no list exists */}
-                  <FormField label="City">
-                    {availableCities.length > 0 ? (
-                      <SelectField value={formData.city} onChange={handleCityChange}>
-                        <option value="" disabled>Select City</option>
-                        {availableCities.map((cityName) => (
-                          <option key={cityName} value={cityName}>
-                            {cityName}
-                          </option>
-                        ))}
-                      </SelectField>
-                    ) : (
-                      <input
-                        type="text"
-                        className={inputClass}
-                        placeholder="City"
-                        value={formData.city}
-                        onChange={(e) => updateField('city', e.target.value)}
-                      />
-                    )}
-                  </FormField>
+                  <LocationField
+                    key={`${formData.country}|${formData.state}`}
+                    label="City"
+                    value={formData.city}
+                    options={cityOptions}
+                    onSelect={selectCity}
+                    onAdd={addCity}
+                    disabled={!formData.country || needsState}
+                    placeholder={needsState || !formData.country ? 'Select state first' : 'Select City'}
+                    unlistedNote={needsState ? '' : ` (not in ${formData.state || formData.country})`}
+                  />
 
                   {/* 4. ZIP Code */}
                   <FormField label="ZIP Code">
