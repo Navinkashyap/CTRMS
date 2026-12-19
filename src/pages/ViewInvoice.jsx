@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Printer, FileText } from 'lucide-react';
 import { getInvoice } from '../lib/invoiceApi';
-import { invoiceLabel, projectStatusStyle } from '../lib/projectStatus';
+import { invoiceLabel } from '../lib/projectStatus';
 import { useAutoRefresh } from '../lib/useAutoRefresh';
+import InvoiceSheet, { Field } from '../components/InvoiceSheet';
 
 export default function ViewInvoice() {
   const { id } = useParams();
@@ -84,162 +85,121 @@ export default function ViewInvoice() {
         </div>
 
         {/* INVOICE PAPER */}
-        <div className="bg-white border border-slate-200 rounded-3xl shadow-2xl shadow-slate-200/50 overflow-hidden print:shadow-none print:border-none print:rounded-none printable-invoice">
-          
-          {/* Top Brand & Info */}
-          <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 border-b border-slate-100">
-            <div className="p-5 md:p-6 border-b md:border-b-0 md:border-r print:border-b-0 print:border-r border-slate-100 flex flex-col justify-center">
-              <h2 className="text-4xl font-black tracking-tight text-blue-700" style={{ fontFamily: 'Georgia, serif' }}>
-                Perfectrans<sup className="text-sm align-super text-blue-500">™</sup>
-              </h2>
-              <p className="text-sm text-slate-500 font-medium mt-1">A Brand of Convaq Technologies Pvt. Ltd.</p>
-            </div>
-            <div className="p-5 md:p-6 bg-slate-50/50 flex flex-col justify-center">
-              <div className="space-y-2 max-w-sm ml-auto w-full">
-                <div className="flex justify-between items-center border-b border-slate-200/60 pb-2">
-                  <span className="font-bold text-slate-400 text-xs uppercase tracking-wider">Date</span>
-                  <span className="font-bold text-slate-700 text-sm">{invoice.invoiceDate ? new Date(invoice.invoiceDate).toLocaleDateString('en-IN') : 'N/A'}</span>
-                </div>
-                <div className="flex justify-between items-center border-b border-slate-200/60 pb-2">
-                  <span className="font-bold text-slate-400 text-xs uppercase tracking-wider">Invoice #</span>
-                  <span className="font-black text-indigo-700 text-lg">{invoice.invoiceNumber}</span>
-                </div>
-                <div className="flex justify-between items-center border-b border-slate-200/60 pb-2">
-                  <span className="font-bold text-slate-400 text-xs uppercase tracking-wider">Supplier No.</span>
-                  <span className="font-bold text-slate-700 text-sm">{invoice.supplierNo || 'N/A'}</span>
-                </div>
-                <div className="flex justify-between items-center pt-1">
-                  <span className="font-bold text-slate-400 text-xs uppercase tracking-wider">Status</span>
-                  <span className={`px-3 py-1 rounded-full text-[11px] font-bold border ${projectStatusStyle(invoiceLabel(invoice.status))}`}>
-                    {invoiceLabel(invoice.status)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
+        <InvoiceSheet
+          title="INVOICE"
+          number={`Invoice # ${invoice.invoiceNumber}`}
+          details={[
+            ['Date', invoice.invoiceDate ? new Date(invoice.invoiceDate).toLocaleDateString('en-IN') : 'N/A'],
+            ['Supplier No.', invoice.supplierNo || 'N/A'],
+            ['Status', invoiceLabel(invoice.status)],
+          ]}
+        >
           {/* From & Bill To */}
-          <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 border-b border-slate-100">
-            <div className="p-5 md:p-6 border-b md:border-b-0 md:border-r print:border-b-0 print:border-r border-slate-100">
-              <h3 className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">From</h3>
-              <p className="font-black text-xl text-slate-800">{invoice.fromCompany}</p>
-              <div className="mt-2 space-y-1 text-sm text-slate-600 font-medium">
-                <p>{invoice.fromAddress}</p>
-                <p>Phone: <span className="text-slate-800">{invoice.fromPhone}</span></p>
-                <p>Email: <a href={`mailto:${invoice.fromEmail}`} className="text-indigo-600 hover:text-indigo-800 transition-colors">{invoice.fromEmail}</a></p>
-                <p>Website: <a href={`https://${invoice.fromWebsite}`} className="text-indigo-600 hover:text-indigo-800 transition-colors">{invoice.fromWebsite}</a></p>
-                <p className="mt-2 inline-block bg-slate-100 px-3 py-1 rounded-md text-xs font-bold text-slate-700">GSTIN: {invoice.fromGSTIN}</p>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-8 mb-10">
+            <div>
+              <div className="font-bold text-[#333333] mb-3">From</div>
+              <div className="font-medium">{invoice.fromCompany}</div>
+              <div className="text-[#444444]">{invoice.fromAddress}</div>
+              <div className="text-[#444444]">Phone: {invoice.fromPhone}</div>
+              <div className="text-[#444444] break-all">Email: {invoice.fromEmail}</div>
+              <div className="text-[#444444]">Website: {invoice.fromWebsite}</div>
+              <div className="text-[#444444]">GSTIN: {invoice.fromGSTIN}</div>
             </div>
-            <div className="p-5 md:p-6">
-              <h3 className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">Bill To</h3>
-              <p className="font-black text-xl text-slate-800">{invoice.billToCompany}</p>
-              <div className="mt-2 space-y-1 text-sm text-slate-600 font-medium">
-                {invoice.billToAddress && <p className="whitespace-pre-wrap">{invoice.billToAddress}</p>}
-                {invoice.billToPhone && <p>Phone: <span className="text-slate-800">{invoice.billToPhone}</span></p>}
-                {invoice.billToEmail && <p>Email: <a href={`mailto:${invoice.billToEmail}`} className="text-indigo-600 hover:text-indigo-800 transition-colors">{invoice.billToEmail}</a></p>}
-                {invoice.billToGSTIN && <p className="mt-2 inline-block bg-slate-100 px-3 py-1 rounded-md text-xs font-bold text-slate-700">GSTIN: {invoice.billToGSTIN}</p>}
-              </div>
+            <div>
+              <div className="font-bold text-[#333333] mb-3">Bill To</div>
+              <div className="font-medium">{invoice.billToCompany}</div>
+              {invoice.billToAddress && <div className="text-[#444444] whitespace-pre-wrap">{invoice.billToAddress}</div>}
+              {invoice.billToPhone && <div className="text-[#444444]">Phone: {invoice.billToPhone}</div>}
+              {invoice.billToEmail && <div className="text-[#444444] break-all">Email: {invoice.billToEmail}</div>}
+              {invoice.billToGSTIN && <div className="text-[#444444]">GSTIN: {invoice.billToGSTIN}</div>}
             </div>
           </div>
 
-          {/* Items Table */}
-          <div className="overflow-auto max-h-[400px] custom-scrollbar">
-            <table className="w-full text-sm text-left">
-              <thead className="sticky top-0 z-20 shadow-xs">
-                <tr className="bg-slate-900 text-white">
-                  <th className="px-6 py-3 font-bold uppercase tracking-wider text-xs w-20 text-center">No.</th>
-                  <th className="px-6 py-3 font-bold uppercase tracking-wider text-xs">Particulars</th>
-                  <th className="px-6 py-3 font-bold uppercase tracking-wider text-xs text-right w-48">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {invoice.items && invoice.items.length > 0 ? (
-                  invoice.items.map((item, idx) => (
-                    <tr key={item._id || idx} className="hover:bg-slate-50 transition-colors">
-                      <td className="px-6 py-3 text-center font-bold text-slate-400">{item.sNo || idx + 1}</td>
-                      <td className="px-6 py-3 text-slate-700 font-medium">{item.particulars}</td>
-                      <td className="px-6 py-3 text-right font-black text-slate-900">
-                        {invoice.currency} {item.amount.toFixed(2)}
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="3" className="px-6 py-8 text-center text-slate-400 font-medium">No items found in this invoice.</td>
+          {/* Items & totals */}
+          <table className="w-full border-collapse text-[12px]">
+            <thead>
+              <tr className="border-b border-[#777777] text-[#333333]">
+                <th className="py-2.5 pr-4 text-left font-bold w-12">No.</th>
+                <th className="py-2.5 pr-4 text-left font-bold">Particulars</th>
+                <th className="py-2.5 pl-3 text-right font-bold w-32">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoice.items && invoice.items.length > 0 ? (
+                invoice.items.map((item, idx) => (
+                  <tr key={item._id || idx} className="border-b border-[#b5b5b5] align-top">
+                    <td className="py-2.5 pr-4">{item.sNo || idx + 1}</td>
+                    <td className="py-2.5 pr-4">{item.particulars}</td>
+                    <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                      {invoice.currency} {item.amount.toFixed(2)}
+                    </td>
                   </tr>
-                )}
+                ))
+              ) : (
+                <tr className="border-b border-[#b5b5b5]">
+                  <td colSpan="3" className="py-6 text-center text-slate-500">No items found in this invoice.</td>
+                </tr>
+              )}
+
+              {[
+                ['Subtotal', invoice.subtotal || 0],
+                invoice.gstEnabled && invoice.cgstAmount > 0 && [`CGST (${invoice.cgstPercent}%)`, invoice.cgstAmount],
+                invoice.gstEnabled && invoice.sgstAmount > 0 && [`SGST (${invoice.sgstPercent}%)`, invoice.sgstAmount],
+                invoice.gstEnabled && invoice.igstAmount > 0 && [`IGST (${invoice.igstPercent}%)`, invoice.igstAmount],
+              ]
+                .filter(Boolean)
+                .map(([label, value]) => (
+                  <tr key={label} className="border-b border-[#b5b5b5] font-bold text-[#333333]">
+                    <td colSpan="2" className="py-2.5 pr-3 text-right">{label}</td>
+                    <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                      {invoice.currency} {value.toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              <tr className="font-bold text-[#2f3bff]">
+                <td colSpan="2" className="py-2.5 pr-3 text-right">Total</td>
+                <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                  {invoice.currency} {(invoice.totalAmount || 0).toFixed(2)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* Bank Info */}
+          <div className="mt-10">
+            <div className="font-bold text-[#333333] pb-2 mb-4 border-b border-[#777777]">Bank Information</div>
+            <table className="border-collapse">
+              <tbody>
+                {[
+                  ['A/c Name', invoice.accountHolderName],
+                  ['Account No', invoice.accountNumber],
+                  ['Account Type', invoice.accountType],
+                  ['Bank Name', invoice.bankName],
+                  ['Branch', invoice.branchAddress],
+                  ['IFSC Code', invoice.ifscCode],
+                  ['Swift Code', invoice.swiftCode],
+                  ['MICR Code', invoice.micrCode],
+                  ['PayPal', invoice.paypalEmail],
+                  ['Payoneer', invoice.payoneerEmail],
+                  ['PAN No.', invoice.panNo],
+                ]
+                  .filter(([, value]) => value)
+                  .map(([label, value]) => (
+                    <tr key={label} className="align-top">
+                      <td className="py-0.5 pr-8 font-bold text-[#333333] whitespace-nowrap">{label}</td>
+                      <td className="py-0.5 break-words">{value}</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
 
-          {/* Totals */}
-          <div className="border-t border-slate-200 flex flex-col md:flex-row print:flex-row">
-            <div className="flex-1 p-5 md:p-6 border-b md:border-b-0 md:border-r print:border-b-0 print:border-r border-slate-100 bg-slate-50/50">
-               <div className="h-full flex flex-col justify-end">
-                 <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Notes / Terms</p>
-                 <p className="text-sm text-slate-600 font-medium max-w-sm">
-                   Please review all details before processing payment. Thank you for doing business with us!
-                 </p>
-               </div>
-            </div>
-            <div className="w-full md:w-96 print:w-96 bg-slate-50">
-              <div className="p-5 md:p-6 space-y-2.5">
-                <div className="flex justify-between items-center text-sm">
-                  <span className="font-bold text-slate-500">Subtotal</span>
-                  <span className="font-black text-slate-900">{invoice.currency} {(invoice.subtotal || 0).toFixed(2)}</span>
-                </div>
-                {invoice.gstEnabled && invoice.cgstAmount > 0 && (
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="font-bold text-slate-500">CGST ({invoice.cgstPercent}%)</span>
-                    <span className="font-bold text-slate-700">{invoice.currency} {invoice.cgstAmount.toFixed(2)}</span>
-                  </div>
-                )}
-                {invoice.gstEnabled && invoice.sgstAmount > 0 && (
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="font-bold text-slate-500">SGST ({invoice.sgstPercent}%)</span>
-                    <span className="font-bold text-slate-700">{invoice.currency} {invoice.sgstAmount.toFixed(2)}</span>
-                  </div>
-                )}
-                {invoice.gstEnabled && invoice.igstAmount > 0 && (
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="font-bold text-slate-500">IGST ({invoice.igstPercent}%)</span>
-                    <span className="font-bold text-slate-700">{invoice.currency} {invoice.igstAmount.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="pt-4 mt-3 border-t-2 border-slate-200 border-dashed">
-                  <div className="flex justify-between items-center">
-                    <span className="font-black text-slate-900 uppercase tracking-widest text-sm">Total</span>
-                    <span className="text-2xl font-black text-indigo-700">{invoice.currency} {(invoice.totalAmount || 0).toFixed(2)}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="mt-8">
+            <Field label="Notes / Terms">
+              Please review all details before processing payment. Thank you for doing business with us!
+            </Field>
           </div>
-
-          {/* Bank Info */}
-          <div className="p-5 md:p-6 border-t border-slate-100 bg-slate-900 text-white rounded-b-[2rem] print:rounded-none">
-            <h4 className="font-black text-indigo-400 uppercase tracking-widest text-xs mb-4 flex items-center gap-2">
-              <div className="w-1.5 h-1.5 rounded-full bg-indigo-500"></div>
-              Bank Information
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 print:grid-cols-3 gap-x-8 gap-y-4 text-sm">
-              {invoice.bankGSTIN && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">GSTIN</p><p className="font-medium text-slate-100">{invoice.bankGSTIN}</p></div>}
-              {invoice.sacCode && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">SAC Code</p><p className="font-medium text-slate-100">{invoice.sacCode}</p></div>}
-              {invoice.panNo && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">PAN No.</p><p className="font-medium text-slate-100">{invoice.panNo}</p></div>}
-              {invoice.accountHolderName && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">A/c Name</p><p className="font-medium text-slate-100">{invoice.accountHolderName}</p></div>}
-              {invoice.accountNumber && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">Account No</p><p className="font-medium text-slate-100">{invoice.accountNumber}</p></div>}
-              {invoice.bankName && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">Bank Name</p><p className="font-medium text-slate-100">{invoice.bankName}</p></div>}
-              {invoice.branchAddress && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">Branch</p><p className="font-medium text-slate-100">{invoice.branchAddress}</p></div>}
-              {invoice.ifscCode && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">IFSC Code</p><p className="font-medium text-slate-100">{invoice.ifscCode}</p></div>}
-              {invoice.swiftCode && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">Swift Code</p><p className="font-medium text-slate-100">{invoice.swiftCode}</p></div>}
-              {invoice.micrCode && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">MICR Code</p><p className="font-medium text-slate-100">{invoice.micrCode}</p></div>}
-              {invoice.accountType && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">Account Type</p><p className="font-medium text-slate-100">{invoice.accountType}</p></div>}
-              {invoice.paypalEmail && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">PayPal</p><p className="font-medium text-slate-100">{invoice.paypalEmail}</p></div>}
-              {invoice.payoneerEmail && <div><p className="text-slate-400 text-xs font-bold uppercase mb-1">Payoneer</p><p className="font-medium text-slate-100">{invoice.payoneerEmail}</p></div>}
-            </div>
-          </div>
-        </div>
+        </InvoiceSheet>
 
       </div>
 
@@ -256,13 +216,6 @@ export default function ViewInvoice() {
           .print\\:hidden {
             display: none !important;
           }
-          .printable-invoice {
-            box-shadow: none !important;
-            border: none !important;
-            border-radius: 0 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-          }
           .min-h-screen {
             min-height: auto !important;
             background: white !important;
@@ -274,16 +227,6 @@ export default function ViewInvoice() {
           }
           nav, aside, header { 
             display: none !important; 
-          }
-          .bg-slate-900 {
-            background-color: #0f172a !important; /* Force dark background */
-            -webkit-print-color-adjust: exact;
-            color-adjust: exact;
-          }
-          .bg-slate-50 {
-            background-color: #f8fafc !important;
-            -webkit-print-color-adjust: exact;
-            color-adjust: exact;
           }
         }
       `}</style>

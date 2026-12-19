@@ -50,6 +50,7 @@ import actionRoutes from "./src/routes/actionRoutes.js";
 import rolePermissionRoutes from "./src/routes/rolePermissionRoutes.js";
 import systemUserRoutes from "./src/routes/systemUserRoutes.js";
 import adminRoutes from "./src/routes/adminRoutes.js";
+import reportRoutes from "./src/routes/reportRoutes.js";
 import { backfillLanguageMasters } from "./src/utils/languageSync.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -107,6 +108,7 @@ app.use("/api/projects", projectRoutes);
 app.use("/api/invoices", invoiceRoutes);
 app.use("/api/units", unitRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/reports", reportRoutes);
 app.use("/api/evaluations", evaluationRoutes);
 app.use("/api/jobs", jobRoutes);
 app.use("/api/sales", salesRoutes);

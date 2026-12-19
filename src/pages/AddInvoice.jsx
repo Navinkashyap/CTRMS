@@ -7,6 +7,7 @@ import { createInvoice, updateInvoice, getInvoice, getNextInvoiceNumber } from '
 import { isSameState, calcGst } from '../lib/gst';
 import { sortAlpha } from '../lib/sortOptions';
 import { INVOICE_LABELS } from '../lib/projectStatus';
+import InvoiceSheet, { Field } from '../components/InvoiceSheet';
 
 const EMPTY_ITEMS = Array.from({ length: 10 }, (_, i) => ({
   sNo: i + 1,
@@ -24,6 +25,7 @@ const DEFAULT_FROM = {
 };
 
 const DEFAULT_BANK = {
+  paypalEmail: 'paypal@perfectrans.com',
   bankGSTIN: '09AAGCC0048P1ZD',
   sacCode: '00440153',
   panNo: 'AAGCC0048P',
@@ -35,7 +37,6 @@ const DEFAULT_BANK = {
   swiftCode: 'ICICINBBCTS',
   micrCode: '110229002',
   accountType: 'Current',
-  paypalEmail: 'paypal@perfectrans.com',
   payoneerEmail: '',
 };
 
@@ -108,6 +109,7 @@ export default function AddInvoice() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [numberEdited, setNumberEdited] = useState(false);
   const [clients, setClients] = useState([]);
   const [projects, setProjects] = useState([]);
 
@@ -263,6 +265,10 @@ export default function AddInvoice() {
   // Same state as our GSTIN -> CGST + SGST, otherwise IGST (see lib/gst.js).
   // The Bill-To GSTIN wins over the client's state field when both are present.
   const selectedClient = clients.find((c) => c._id === formData.client);
+  const clientProjects = sortAlpha(
+    projects.filter((p) => p.client === formData.client || p.client?._id === formData.client),
+    (p) => (p.isProgramGroup ? p.programName : p.projectName)
+  );
   const sameState = isSameState({
     supplierGstin: formData.fromGSTIN,
     gstin: formData.billToGSTIN || selectedClient?.gstIn,
@@ -310,6 +316,8 @@ export default function AddInvoice() {
 
     const payload = {
       ...formData,
+      // An untouched preview is left out so the server issues the next free number.
+      invoiceNumber: isEditMode || numberEdited ? formData.invoiceNumber.trim() : undefined,
       subtotal,
       cgstAmount,
       sgstAmount,
@@ -350,9 +358,7 @@ export default function AddInvoice() {
     );
   }
 
-  const cellInput = 'w-full px-2 py-1.5 bg-white border-0 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400';
-  const labelCell = 'px-3 py-2 text-sm bg-slate-50 font-bold text-slate-700 border-r border-slate-300 whitespace-nowrap';
-  const valueCell = 'px-3 py-2 text-sm';
+  const cellInput = 'w-full px-2 py-1 bg-white border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-indigo-400';
 
   return (
     <div className="min-h-screen bg-white text-slate-900 pb-20">
@@ -373,66 +379,45 @@ export default function AddInvoice() {
         </div>
 
         {/* ── INVOICE DOCUMENT ── */}
-        <div className="border border-slate-300 rounded-lg overflow-hidden bg-white shadow-sm">
+        <InvoiceSheet title="INVOICE">
 
-          {/* Top Header: Perfectrans + Date/InvoiceNo/Supplier */}
-          <div className="grid grid-cols-1 md:grid-cols-2 border-b border-slate-300">
-            {/* Left: Brand */}
-            <div className="p-5 border-b md:border-b-0 md:border-r border-slate-300">
-              <h2 className="text-3xl font-black tracking-tight" style={{ fontFamily: 'Georgia, serif', color: '#2563eb' }}>
-                Perfectrans<sup className="text-xs align-super">™</sup>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">A Brand of Convaq Technologies Pvt. Ltd.</p>
-            </div>
-
-            {/* Right: Date / Invoice # / Supplier */}
-            <div className="p-0">
-              <table className="w-full text-sm border-collapse">
-                <tbody>
-                  <tr className="border-b border-slate-200">
-                    <td className={labelCell}>DATE:</td>
-                    <td className="p-0">
-                      <input
-                        type="date"
-                        value={formData.invoiceDate}
-                        onChange={(e) => handleInputChange('invoiceDate', e.target.value)}
-                        className={cellInput}
-                      />
-                    </td>
-                  </tr>
-                  <tr className="border-b border-slate-200">
-                    <td className={labelCell}>INVOICE #</td>
-                    <td className="p-0">
-                      <input
-                        type="text"
-                        value={formData.invoiceNumber}
-                        readOnly
-                        title="Invoice numbers are issued automatically in serial order"
-                        className={`${cellInput} font-bold text-slate-800 bg-slate-50 cursor-not-allowed`}
-                      />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className={labelCell}>Supplier No.</td>
-                    <td className="p-0">
-                      <input
-                        type="text"
-                        value={formData.supplierNo}
-                        onChange={(e) => handleInputChange('supplierNo', e.target.value)}
-                        className={cellInput}
-                      />
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+          {/* Date / Invoice # / Supplier */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-8 gap-y-5 mb-8">
+            <Field label="Date">
+              <input
+                type="date"
+                value={formData.invoiceDate}
+                onChange={(e) => handleInputChange('invoiceDate', e.target.value)}
+                className={cellInput}
+              />
+            </Field>
+            <Field label="Invoice #">
+              <input
+                type="text"
+                value={formData.invoiceNumber}
+                onChange={(e) => {
+                  setNumberEdited(true);
+                  handleInputChange('invoiceNumber', e.target.value);
+                }}
+                placeholder="Auto"
+                className={`${cellInput} font-bold`}
+              />
+            </Field>
+            <Field label="Supplier No.">
+              <input
+                type="text"
+                value={formData.supplierNo}
+                onChange={(e) => handleInputChange('supplierNo', e.target.value)}
+                className={cellInput}
+              />
+            </Field>
           </div>
 
           {/* From / Bill To */}
-          <div className="grid grid-cols-1 md:grid-cols-2 border-b border-slate-300">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 mb-10">
             {/* FROM */}
-            <div className="p-4 border-b md:border-b-0 md:border-r border-slate-300 text-sm space-y-2">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">From:</p>
+            <div className="space-y-2">
+              <p className="font-bold text-[#333333] mb-3">From:</p>
               <input
                 type="text"
                 value={formData.fromCompany}
@@ -490,8 +475,8 @@ export default function AddInvoice() {
             </div>
 
             {/* BILL TO */}
-            <div className="p-4 text-sm space-y-2">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Bill to:</p>
+            <div className="space-y-2">
+              <p className="font-bold text-[#333333] mb-3">Bill to:</p>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-slate-500">Select Client</label>
@@ -516,16 +501,14 @@ export default function AddInvoice() {
                     onChange={(e) => handleProjectChange(e.target.value)}
                     className="w-full px-3 py-2 text-sm bg-indigo-50 border border-indigo-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
                   >
-                    <option value="">Select a Project to add...</option>
-                    {sortAlpha(
-                      projects.filter((p) => p.client === formData.client || p.client?._id === formData.client),
-                      (p) => (p.isProgramGroup ? p.programName : p.projectName)
-                    )
-                      .map((p) => (
-                        <option key={p._id} value={p._id}>
-                          {p.isProgramGroup ? p.programName : p.projectName} {p.clientPO ? `(PO: ${p.clientPO})` : ''}
-                        </option>
-                      ))}
+                    <option value="">
+                      {clientProjects.length ? 'Select a Project to add...' : 'No projects found for this client'}
+                    </option>
+                    {clientProjects.map((p) => (
+                      <option key={p._id} value={p._id}>
+                        {p.isProgramGroup ? p.programName : p.projectName} {p.clientPO ? `(PO: ${p.clientPO})` : ''}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}
@@ -586,24 +569,24 @@ export default function AddInvoice() {
           </div>
 
           {/* ── Items Table ── */}
-          <div className="border-b border-slate-300">
+          <div className="mb-8">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-slate-100">
-                    <th className="border border-slate-300 px-3 py-2.5 text-left font-bold text-slate-700 w-14">No.</th>
-                    <th className="border border-slate-300 px-3 py-2.5 text-left font-bold text-slate-700">Particulars</th>
-                    <th className="border border-slate-300 px-3 py-2.5 text-right font-bold text-slate-700 w-36">Amount</th>
-                    <th className="border border-slate-300 px-3 py-2.5 text-center font-bold text-slate-700 w-16"></th>
+                  <tr className="border-b border-[#777777]">
+                    <th className="py-2.5 font-bold text-[#333333] pr-3 text-left w-12">No.</th>
+                    <th className="py-2.5 font-bold text-[#333333] pr-3 text-left">Particulars</th>
+                    <th className="py-2.5 font-bold text-[#333333] px-2 text-right w-36">Amount</th>
+                    <th className="py-2.5 font-bold text-[#333333] w-10"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {formData.items.map((item, idx) => (
-                    <tr key={idx} className="bg-white hover:bg-slate-50/50">
-                      <td className="border border-slate-300 px-3 py-1 text-center font-semibold text-slate-600">
+                    <tr key={idx} className="border-b border-[#b5b5b5]">
+                      <td className="py-1.5 pr-3">
                         {item.sNo}
                       </td>
-                      <td className="border border-slate-300 p-0">
+                      <td className="py-1.5 pr-2">
                         <input
                           type="text"
                           value={item.particulars}
@@ -612,7 +595,7 @@ export default function AddInvoice() {
                           placeholder={idx === 0 ? 'PO No. / PM / Project Code / Words / Lang Pair / Rate / Fees' : ''}
                         />
                       </td>
-                      <td className="border border-slate-300 p-0">
+                      <td className="py-1.5 pr-2">
                         <input
                           type="number"
                           min="0"
@@ -623,7 +606,7 @@ export default function AddInvoice() {
                           placeholder="0.00"
                         />
                       </td>
-                      <td className="border border-slate-300 text-center">
+                      <td className="py-1.5 text-center">
                         <button
                           type="button"
                           onClick={() => removeItemRow(idx)}
@@ -639,7 +622,7 @@ export default function AddInvoice() {
                 </tbody>
               </table>
             </div>
-            <div className="px-4 py-2 bg-slate-50 border-t border-slate-200">
+            <div className="pt-2">
               <button
                 type="button"
                 onClick={addItemRow}
@@ -651,9 +634,9 @@ export default function AddInvoice() {
           </div>
 
           {/* ── GST & Totals ── */}
-          <div className="flex flex-col lg:flex-row border-b border-slate-300">
+          <div className="flex flex-col-reverse sm:flex-row gap-8 mb-10">
             {/* Left: GST Toggle */}
-            <div className="flex-1 p-4 border-b lg:border-b-0 lg:border-r border-slate-300 space-y-3">
+            <div className="flex-1 space-y-3">
               <label className="block text-sm font-bold text-slate-700">GST Applicable</label>
               <div className="flex items-center gap-6">
                 <label className="flex items-center gap-2">
@@ -736,49 +719,28 @@ export default function AddInvoice() {
             </div>
 
             {/* Right: Totals Table */}
-            <div className="w-full lg:max-w-sm">
-              <table className="w-full border-collapse text-sm">
+            <div className="w-full sm:max-w-xs">
+              <table className="w-full border-collapse">
                 <tbody>
-                  <tr>
-                    <td className="border border-slate-300 bg-slate-50 px-4 py-2.5 font-bold text-slate-700">SUBTOTAL</td>
-                    <td className="border border-slate-300 px-4 py-2.5 text-right font-semibold">
-                      {formData.currency} {subtotal.toFixed(2)}
-                    </td>
-                  </tr>
-                  {sameState ? (
-                    <>
-                      <tr>
-                        <td className="border border-slate-300 bg-slate-50 px-4 py-2.5 font-bold text-slate-700">
-                          CGST ({formData.cgstPercent}%)
-                        </td>
-                        <td className="border border-slate-300 px-4 py-2.5 text-right font-semibold">
-                          {formData.currency} {cgstAmount.toFixed(2)}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="border border-slate-300 bg-slate-50 px-4 py-2.5 font-bold text-slate-700">
-                          SGST ({formData.sgstPercent}%)
-                        </td>
-                        <td className="border border-slate-300 px-4 py-2.5 text-right font-semibold">
-                          {formData.currency} {sgstAmount.toFixed(2)}
-                        </td>
-                      </tr>
-                    </>
-                  ) : (
-                    <tr>
-                      <td className="border border-slate-300 bg-slate-50 px-4 py-2.5 font-bold text-slate-700">
-                        IGST ({formData.igstPercent}%)
-                      </td>
-                      <td className="border border-slate-300 px-4 py-2.5 text-right font-semibold">
-                        {formData.currency} {igstAmount.toFixed(2)}
+                  {[
+                    ['Subtotal', subtotal],
+                    ...(sameState
+                      ? [
+                          [`CGST (${formData.cgstPercent}%)`, cgstAmount],
+                          [`SGST (${formData.sgstPercent}%)`, sgstAmount],
+                        ]
+                      : [[`IGST (${formData.igstPercent}%)`, igstAmount]]),
+                  ].map(([label, value]) => (
+                    <tr key={label.split(' ')[0]} className="border-b border-[#b5b5b5] font-bold text-[#333333]">
+                      <td className="py-2.5 pr-3 text-right">{label}</td>
+                      <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                        {formData.currency} {value.toFixed(2)}
                       </td>
                     </tr>
-                  )}
-                  <tr className="bg-green-50">
-                    <td className="border-2 border-green-500 px-4 py-3 font-black text-slate-900 text-sm">
-                      TOTAL (in {formData.currency})
-                    </td>
-                    <td className="border-2 border-green-500 px-4 py-3 text-right font-black text-lg text-green-700">
+                  ))}
+                  <tr className="font-bold text-[#2f3bff]">
+                    <td className="py-2.5 pr-3 text-right">Total (in {formData.currency})</td>
+                    <td className="py-2.5 pl-3 text-right whitespace-nowrap">
                       {formData.currency} {totalAmount.toFixed(2)}
                     </td>
                   </tr>
@@ -788,16 +750,10 @@ export default function AddInvoice() {
           </div>
 
           {/* ── Bank Info Section ── */}
-          <div className="p-4">
-            <div className="border border-slate-300 rounded overflow-hidden">
-              <div className="bg-slate-100 px-4 py-2 border-b border-slate-300">
-                <h3 className="text-sm font-black text-slate-800">Bank info</h3>
-              </div>
-              <table className="w-full border-collapse text-sm">
-                <tbody>
+          <div>
+              <div className="font-bold text-[#333333] pb-2 mb-4 border-b border-[#777777]">Bank info</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-8 gap-y-4">
                   {[
-                    ['GSTIN', 'bankGSTIN'],
-                    ['SAC Code', 'sacCode'],
                     ['PAN No.', 'panNo'],
                     ['A/c holder\'s name:', 'accountHolderName'],
                     ['Account number:', 'accountNumber'],
@@ -810,26 +766,19 @@ export default function AddInvoice() {
                     ['PayPal:', 'paypalEmail'],
                     ['Payoneer:', 'payoneerEmail'],
                   ].map(([label, field]) => (
-                    <tr key={field} className="border-b border-slate-200 last:border-b-0">
-                      <td className="px-4 py-1.5 bg-slate-50 font-bold text-slate-700 border-r border-slate-200 w-44 whitespace-nowrap">
-                        {label}
-                      </td>
-                      <td className="p-0">
-                        <input
-                          type="text"
-                          value={formData[field]}
-                          onChange={(e) => handleInputChange(field, e.target.value)}
-                          className={cellInput}
-                        />
-                      </td>
-                    </tr>
+                    <Field key={field} label={label}>
+                      <input
+                        type="text"
+                        value={formData[field]}
+                        onChange={(e) => handleInputChange(field, e.target.value)}
+                        className={cellInput}
+                      />
+                    </Field>
                   ))}
-                </tbody>
-              </table>
-            </div>
+              </div>
           </div>
 
-        </div>
+        </InvoiceSheet>
 
         {/* ── Action Buttons ── */}
         <div className="flex gap-3 pt-2">
@@ -853,6 +802,7 @@ export default function AddInvoice() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
         * { font-family: 'Outfit', sans-serif; }
+        .invoice-doc, .invoice-doc * { font-family: Arial, Helvetica, sans-serif; }
       `}</style>
     </div>
   );

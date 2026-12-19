@@ -13,6 +13,7 @@ import {
 import { createClient, getClients, getNextMembershipCode, updateClient } from '../lib/clientApi';
 import { getTypes } from '../lib/typeApi';
 import { getMemberships } from '../lib/membershipApi';
+import { getCurrencies } from '../lib/currencyApi';
 import { createCountry, getCountries } from '../lib/countryApi';
 import { createState, getStates } from '../lib/stateApi';
 import { createCity, getCities, updateCity } from '../lib/cityApi';
@@ -21,11 +22,11 @@ import TypeSelectionDropdown from '../components/TypeSelectionDropdown';
 import {
   findCountry,
   findCscCountry,
-  getCityOptions,
   getDefaultMasterLocation,
   getDefaultZip,
+  getMasterCityNames,
   getMasterCountryNames,
-  getStateOptions,
+  getMasterStateNames,
   getZipsForCity,
 } from '../lib/locationData';
 
@@ -80,8 +81,11 @@ const normalizeClientForForm = (client) => {
   let countryCode = '+91';
   let phone = client?.phone || '';
 
-  const matched = countryCodes.find((c) => phone.startsWith(c.code + ' ') || phone.startsWith(c.code));
-  if (matched) {
+  const saved = phone.match(/^(\+[\d-]+)\s+(.*)$/);
+  const matched = !saved && countryCodes.find((c) => phone.startsWith(c.code));
+  if (saved) {
+    [, countryCode, phone] = saved;
+  } else if (matched) {
     countryCode = matched.code;
     phone = phone.replace(matched.code, '').trim();
   }
@@ -225,9 +229,10 @@ const LocationField = ({ label, value, options, onSelect, onAdd, disabled, place
 };
 
 // Type-search Country Code with ONLY numeric code shown
-const NumericCountryCodeSearch = ({ value, onChange }) => {
+const NumericCountryCodeSearch = ({ value, onChange, options }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [typed, setTyped] = useState(value || '+91');
+  const [isFiltering, setIsFiltering] = useState(false);
   const wrapperRef = useRef(null);
 
   useEffect(() => {
@@ -235,19 +240,16 @@ const NumericCountryCodeSearch = ({ value, onChange }) => {
   }, [value]);
 
   const filtered = useMemo(() => {
-    const q = typed.replace(/\+/g, '').trim().toLowerCase();
-    if (!q) return countryCodes.slice(0, 40);
-    return countryCodes.filter(
-      (c) =>
-        c.code.replace(/\+/g, '').includes(q) ||
-        c.label.toLowerCase().includes(q)
-    );
-  }, [typed]);
+    const q = typed.replace(/\D/g, '');
+    if (!isFiltering || !q) return options;
+    return options.filter((c) => c.code.replace(/\D/g, '').startsWith(q));
+  }, [typed, isFiltering, options]);
 
   useEffect(() => {
     const handleOutside = (e) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
         setIsOpen(false);
+        setIsFiltering(false);
         setTyped(value || '+91');
       }
     };
@@ -258,6 +260,7 @@ const NumericCountryCodeSearch = ({ value, onChange }) => {
   const handleSelect = (code) => {
     onChange(code);
     setTyped(code);
+    setIsFiltering(false);
     setIsOpen(false);
   };
 
@@ -270,6 +273,7 @@ const NumericCountryCodeSearch = ({ value, onChange }) => {
     }
     setTyped(inputVal);
     onChange(inputVal);
+    setIsFiltering(true);
     setIsOpen(true);
   };
 
@@ -303,7 +307,7 @@ const NumericCountryCodeSearch = ({ value, onChange }) => {
                 }`}
               >
                 <span className="font-mono font-bold">{c.code}</span>
-                <span className="text-slate-400 font-medium">({c.label})</span>
+                <span className="text-slate-400 font-medium truncate ml-2">({c.label})</span>
               </button>
             ))
           ) : (
@@ -351,6 +355,7 @@ export default function AddClient() {
 
   const [domains, setDomains] = useState([]);
   const [memberships, setMemberships] = useState([]);
+  const [currencies, setCurrencies] = useState([]);
   const [existingClients, setExistingClients] = useState([]);
   const [locationMasters, setLocationMasters] = useState({
     countries: [],
@@ -361,13 +366,14 @@ export default function AddClient() {
   useEffect(() => {
     const loadOptions = async () => {
       try {
-        const [typesData, membershipsData, clientsData, countriesData, statesData, citiesData] = await Promise.all([
+        const [typesData, membershipsData, clientsData, countriesData, statesData, citiesData, currenciesData] = await Promise.all([
           getTypes().catch(() => []),
           getMemberships().catch(() => []),
           getClients().catch(() => []),
           getCountries().catch(() => []),
           getStates().catch(() => []),
           getCities().catch(() => []),
+          getCurrencies().catch(() => []),
         ]);
 
         const activeTypes = Array.isArray(typesData) ? typesData.filter((t) => t.status === 'Active') : [];
@@ -380,6 +386,7 @@ export default function AddClient() {
 
         setDomains(activeTypes);
         setMemberships(activeMemberships);
+        setCurrencies((Array.isArray(currenciesData) ? currenciesData : []).filter(isActive));
         setExistingClients(Array.isArray(clientsData) ? clientsData : []);
         setLocationMasters(activeLocations);
 
@@ -433,23 +440,36 @@ export default function AddClient() {
     }));
   };
 
-  // Country -> State -> City: each list only holds children of the selection above it.
+  // Phone country codes come from the Country master.
+  const dialCodes = useMemo(
+    () =>
+      locationMasters.countries
+        .filter((c) => c.code?.trim())
+        .map((c) => ({ code: c.code.trim(), label: c.name }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [locationMasters.countries]
+  );
+
+  // Country, State, City come only from the Admin masters, each list holding
+  // just the children of the selection above it.
   const countryOptions = useMemo(
     () => withCurrent(getMasterCountryNames(locationMasters.countries), formData.country),
     [locationMasters.countries, formData.country]
   );
 
   const stateOptions = useMemo(
-    () => getStateOptions(formData.country, locationMasters.states),
+    () => getMasterStateNames(formData.country, locationMasters.states),
     [formData.country, locationMasters.states]
   );
 
-  const cityOptions = useMemo(
-    () => getCityOptions(formData.country, formData.state, locationMasters),
-    [formData.country, formData.state, locationMasters]
-  );
+  // The selected state as named in the master; empty if it is not in this country.
+  const masterState = stateOptions.find((o) => sameText(o, formData.state)) || '';
 
-  const needsState = stateOptions.length > 0 && !formData.state;
+  // The City master stores a city's state in its `district` field.
+  const cityOptions = useMemo(
+    () => getMasterCityNames(masterState, locationMasters.cities),
+    [masterState, locationMasters.cities]
+  );
 
   const availableZips = useMemo(
     () => getZipsForCity(formData.city, formData.country, formData.state),
@@ -525,7 +545,7 @@ export default function AddClient() {
     const existing = cityOptions.find((o) => sameText(o, name));
     if (existing) return selectCity(existing);
 
-    const district = stateOptions.length > 0 ? formData.state : formData.country;
+    const district = masterState;
     // City names are unique in the master. A city whose district is just its own
     // name was never linked to a state, so it can be linked now.
     const master = locationMasters.cities.find((c) => sameText(c.name, name));
@@ -728,6 +748,9 @@ export default function AddClient() {
     ])
   );
 
+  // Currency master, plus the client's saved currency if it has since been removed.
+  const currencyOptions = withCurrent(currencies.map((c) => c.name), formData.currency);
+
   return (
     <div className="font-sans text-slate-900 pb-12 w-full space-y-6">
       {/* Header with back button */}
@@ -907,6 +930,7 @@ export default function AddClient() {
                     <NumericCountryCodeSearch
                       value={formData.countryCode}
                       onChange={(code) => updateField('countryCode', code)}
+                      options={dialCodes}
                     />
                     {/* Only numeric digits allowed in phone number */}
                     <input
@@ -970,20 +994,32 @@ export default function AddClient() {
                     onSelect={selectState}
                     onAdd={addState}
                     disabled={!formData.country}
-                    placeholder={formData.country ? 'Select State' : 'Select country first'}
+                    placeholder={
+                      !formData.country
+                        ? 'Select country first'
+                        : stateOptions.length
+                          ? 'Select State'
+                          : 'No states in master'
+                    }
                     unlistedNote={` (not in ${formData.country})`}
                   />
 
                   <LocationField
-                    key={`${formData.country}|${formData.state}`}
+                    key={`${formData.country}|${masterState}`}
                     label="City"
                     value={formData.city}
                     options={cityOptions}
                     onSelect={selectCity}
                     onAdd={addCity}
-                    disabled={!formData.country || needsState}
-                    placeholder={needsState || !formData.country ? 'Select state first' : 'Select City'}
-                    unlistedNote={needsState ? '' : ` (not in ${formData.state || formData.country})`}
+                    disabled={!masterState}
+                    placeholder={
+                      !masterState
+                        ? 'Select state first'
+                        : cityOptions.length
+                          ? 'Select City'
+                          : 'No cities in master'
+                    }
+                    unlistedNote={masterState ? ` (not in ${masterState})` : ''}
                   />
 
                   {/* 4. ZIP Code */}
@@ -1010,10 +1046,11 @@ export default function AddClient() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <FormField label="Preferred Currency">
                   <SelectField value={formData.currency} onChange={(e) => updateField('currency', e.target.value)}>
-                    <option value="USD">USD</option>
-                    <option value="EUR">EUR</option>
-                    <option value="GBP">GBP</option>
-                    <option value="INR">INR (Rs.)</option>
+                    {currencyOptions.map((code) => (
+                      <option key={code} value={code}>
+                        {code === 'INR' ? 'INR (Rs.)' : code}
+                      </option>
+                    ))}
                   </SelectField>
                 </FormField>
 

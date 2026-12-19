@@ -40,6 +40,8 @@ import AddContact from "./pages/AddContact";
 import ViewContact from "./pages/ViewContact";
 import AddProject from "./pages/AddProject";
 import ViewProject from "./pages/ViewProject";
+import Reports from "./pages/Reports";
+import ReportClients from "./pages/ReportClients";
 import Login from "./pages/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -60,8 +62,8 @@ import SalesUsersList from "./Sales/pages/SalesUsersList";
 import SalesUserForm from "./Sales/pages/SalesUserForm";
 
 // Generic placeholder for pages that have no screen of their own yet. It used to
-// carry a "Create New Record" button that did nothing on every one of them (Report,
-// Menu Configuration, Master Data…), so it now only shows one when a page passes a
+// carry a "Create New Record" button that did nothing on every one of them (Menu
+// Configuration, Master Data…), so it now only shows one when a page passes a
 // real destination via `action`.
 const PagePlaceholder = ({ title, icon, description, action }) => (
   <div className="flex-1 flex flex-col items-center justify-center text-center bg-white rounded-2xl border border-zinc-200/60 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] min-h-[65vh] animate-in fade-in zoom-in-95 duration-500">
@@ -176,7 +178,8 @@ const App = () => {
             <Route path="add-invoice" element={<AddInvoice />} />
             <Route path="view-invoice/:id" element={<ViewInvoice />} />
           </Route>
-          <Route path="report" element={<PagePlaceholder title="Analytics & Reports" icon="fa-chart-pie" description="Reports are coming soon. Use the Clients, Projects and Invoice lists for now." />} />
+          <Route path="report" element={<Reports />} />
+          <Route path="report/clients/:status" element={<ReportClients />} />
           <Route path="logout" element={<Navigate to="/login" replace />} />
           <Route path="*" element={<PagePlaceholder title="Page Not Found" icon="fa-circle-exclamation" description="The page you are looking for does not exist." action={{ label: "Back to Dashboard", to: "/" }} />} />
         </Route>

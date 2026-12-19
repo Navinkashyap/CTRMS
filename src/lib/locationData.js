@@ -1027,65 +1027,6 @@ export const getAllCityNames = (countryName, stateName, masterCities = []) => {
   return uniqueSorted([...cscCities, ...staticCities, ...customCities]);
 };
 
-// --- Cascading dropdown lists (Country -> State -> City) ---
-const sameCountry = (a, b) => {
-  const iso = findCscCountry(a)?.isoCode;
-  return iso ? iso === findCscCountry(b)?.isoCode : norm(a) === norm(b);
-};
-
-const uniqueNames = (names) => {
-  const byKey = new Map();
-  for (const name of names) {
-    const key = norm(name);
-    if (key && !byKey.has(key)) byKey.set(key, name.trim());
-  }
-  return [...byKey.values()].sort((a, b) => a.localeCompare(b));
-};
-
-// The library splits the UK into ~250 councils; forms offer its four nations instead.
-const getUkNations = () => COUNTRY_DATA.find((c) => c.name === 'United Kingdom').states;
-
-/** States of one country only: library states plus the Admin State master. */
-export const getStateOptions = (countryName, masterStates = []) => {
-  if (!norm(countryName)) return [];
-  const iso = findCscCountry(countryName)?.isoCode;
-  let libraryStates = [];
-  if (iso) libraryStates = iso === 'GB' ? getUkNations() : State.getStatesOfCountry(iso);
-
-  return uniqueNames([
-    ...libraryStates.map((s) => s.name),
-    ...masterStates
-      .filter((s) => isActiveItem(s) && sameCountry(s.country, countryName))
-      .map((s) => s.name),
-  ]);
-};
-
-/** Cities of one state only (of the whole country when it has no states). */
-export const getCityOptions = (countryName, stateName, { states = [], cities = [] } = {}) => {
-  if (!norm(countryName)) return [];
-  const hasStates = getStateOptions(countryName, states).length > 0;
-  if (hasStates && !norm(stateName)) return [];
-
-  const iso = findCscCountry(countryName)?.isoCode;
-  let libraryCities = [];
-  if (iso && !hasStates) {
-    libraryCities = City.getCitiesOfCountry(iso) || [];
-  } else if (iso) {
-    const cscState = findCscState(countryName, stateName);
-    if (cscState) libraryCities = City.getCitiesOfState(iso, cscState.isoCode);
-  }
-  const nation = iso === 'GB' ? getUkNations().find((s) => norm(s.name) === norm(stateName)) : null;
-
-  // The City master stores a city's state in its `district` field.
-  const parent = norm(hasStates ? stateName : countryName);
-
-  return uniqueNames([
-    ...libraryCities.map((c) => c.name),
-    ...(nation?.cities || []),
-    ...cities.filter((c) => isActiveItem(c) && norm(c.district) === parent).map((c) => c.name),
-  ]);
-};
-
 export const findCountry = (countryName) => {
   const target = norm(countryName);
   if (!target) return null;

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Download } from "lucide-react";
 import { cleanText, dataRows, headerLabel } from "../lib/tableUtils";
+import { downloadCsv, toCsv } from "../lib/csv";
 
 // "Export CSV" for every list in the admin portal. It reads the table that is on
 // screen, so the file is exactly what the user sees: the current search, filters,
@@ -25,11 +26,6 @@ const pickTable = () => {
   return best;
 };
 
-// Spreadsheet apps run cells that start with = + - @ as formulas. Neutralise those,
-// but leave phone numbers / amounts such as "+91 98765 43210" or "-120" alone.
-const safe = (value) => (/^[=+\-@\t\r]/.test(value) && !/^[+-]?[\d\s().,-]+$/.test(value) ? `'${value}` : value);
-const quote = (value) => `"${safe(value).replace(/"/g, '""')}"`;
-
 const tableToCsv = (table) => {
   const headRow = table.tHead?.rows[table.tHead.rows.length - 1];
   if (!headRow) return null;
@@ -41,14 +37,7 @@ const tableToCsv = (table) => {
     .filter((i) => headers[i] && !/^(#|s\.?\s*no\.?)$/i.test(headers[i]) && rows.some((r) => r[i]));
   if (keep.length === 0 || rows.length === 0) return null;
 
-  const lines = [keep.map((i) => quote(headers[i])).join(",")];
-  rows.forEach((r) => lines.push(keep.map((i) => quote(r[i] ?? "")).join(",")));
-  return `\uFEFF${lines.join("\r\n")}`; // BOM so Excel reads UTF-8 names correctly
-};
-
-const fileStem = () => {
-  const title = cleanText(document.querySelector("main h1")?.textContent) || "export";
-  return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "export";
+  return toCsv(keep.map((i) => headers[i]), rows.map((r) => keep.map((i) => r[i] ?? "")));
 };
 
 export default function ExportCsvButton() {
@@ -78,15 +67,7 @@ export default function ExportCsvButton() {
     const table = pickTable();
     const csv = table && tableToCsv(table);
     if (!csv) return;
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${fileStem()}-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCsv(cleanText(document.querySelector("main h1")?.textContent), csv);
   };
 
   if (!available) return null;

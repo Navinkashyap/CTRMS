@@ -56,6 +56,12 @@ async function applyGstSplit(data, existing = {}) {
   };
 }
 
+const isDuplicateNumber = (error) =>
+  error?.code === 11000 && Boolean(error.keyPattern?.invoiceNumber);
+
+const duplicateNumberMessage = (number) =>
+  `Invoice # ${number} already exists. Please use a different number.`;
+
 // Get next invoice number (for frontend preview)
 router.get("/next-number", async (_req, res) => {
   try {
@@ -95,10 +101,13 @@ router.get("/:id", async (req, res) => {
 // Create invoice
 router.post("/", async (req, res) => {
   try {
-    // The number is always issued here, in serial order. A number typed (or
-    // previewed) on the client may be stale by the time it is saved.
     const body = await applyGstSplit(sanitizeInvoiceBody(req.body));
-    delete body.invoiceNumber;
+
+    // A number typed by the user is kept as it is. Without one, the next serial
+    // is issued here: a number previewed on the client may be stale by now.
+    const typedNumber = String(body.invoiceNumber || "").trim();
+    if (typedNumber) body.invoiceNumber = typedNumber;
+    else delete body.invoiceNumber;
 
     // Two invoices created at the same moment can be handed the same serial;
     // the unique index rejects the second, so take the next number and retry.
@@ -109,7 +118,8 @@ router.post("/", async (req, res) => {
         await syncProjectsFromInvoices(invoiceProjectIds(newInvoice));
         return res.status(201).json(newInvoice);
       } catch (error) {
-        if (error?.code !== 11000 || !error.keyPattern?.invoiceNumber) throw error;
+        if (!isDuplicateNumber(error)) throw error;
+        if (typedNumber) return res.status(409).json({ message: duplicateNumberMessage(typedNumber) });
         lastError = error;
       }
     }
@@ -123,7 +133,10 @@ router.post("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const body = sanitizeInvoiceBody(req.body);
-    delete body.invoiceNumber; // serial numbers are issued once and never edited
+    // A blank number leaves the saved one unchanged.
+    const typedNumber = String(body.invoiceNumber || "").trim();
+    if (typedNumber) body.invoiceNumber = typedNumber;
+    else delete body.invoiceNumber;
     const existing = await Invoice.findById(req.params.id).lean();
     const invoice = await Invoice.findByIdAndUpdate(
       req.params.id,
@@ -136,6 +149,9 @@ router.put("/:id", async (req, res) => {
     await syncProjectsFromInvoices([...invoiceProjectIds(existing), ...invoiceProjectIds(invoice)]);
     res.json(invoice);
   } catch (error) {
+    if (isDuplicateNumber(error)) {
+      return res.status(409).json({ message: duplicateNumberMessage(String(req.body.invoiceNumber).trim()) });
+    }
     res.status(400).json({ message: error.message });
   }
 });
