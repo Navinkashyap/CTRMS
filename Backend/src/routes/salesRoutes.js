@@ -31,7 +31,11 @@ import {
   FILE_FIELDS,
   normalizeProjectFiles,
 } from "./projectRoutes.js";
-import { upload as clientDocumentUpload, takeDocumentNames } from "./clientRoutes.js";
+import {
+  upload as clientDocumentUpload,
+  takeDocumentNames,
+  takeDocumentDescriptions,
+} from "./clientRoutes.js";
 import { uploadedFileUrl } from "../utils/s3Upload.js";
 import { initialClientStatus } from "../utils/clientStatusSync.js";
 import { requireAuth, requireRole, requirePermission } from "../middleware/auth.js";
@@ -180,10 +184,11 @@ const parseJsonField = (value, fallback) => {
   }
 };
 
-const uploadedDocuments = (files = [], names = []) =>
+const uploadedDocuments = (files = [], names = [], descriptions = []) =>
   files.map((file, i) => ({
     name: (names[i] || "").trim() || file.originalname,
     url: uploadedFileUrl(file),
+    description: (descriptions[i] || "").trim(),
   }));
 
 router.get("/clients/next-code", requireAuth, requirePermission("clients", "add"), async (_req, res, next) => {
@@ -229,6 +234,7 @@ router.post(
     try {
       const data = { ...req.body };
       const docNames = takeDocumentNames(data);
+      const docDescriptions = takeDocumentDescriptions(data);
       delete data.existingDocuments;
 
       if (!data.name?.trim()) return res.status(400).json({ message: "Client name is required" });
@@ -243,7 +249,7 @@ router.post(
         // adding clients at once can't both save the code they were shown.
         membershipCode: await nextMembershipCode(),
         createdBy: req.user.name || req.user.email,
-        documents: uploadedDocuments(req.files, docNames),
+        documents: uploadedDocuments(req.files, docNames, docDescriptions),
       });
       res.status(201).json(client);
     } catch (error) {
@@ -264,6 +270,7 @@ router.put(
 
       const data = { ...req.body };
       const docNames = takeDocumentNames(data);
+      const docDescriptions = takeDocumentDescriptions(data);
       // The code and author are fixed once the client exists.
       delete data.membershipCode;
       delete data.createdBy;
@@ -287,7 +294,7 @@ router.put(
 
       client.set({
         ...data,
-        documents: [...keptDocuments, ...uploadedDocuments(req.files, docNames)],
+        documents: [...keptDocuments, ...uploadedDocuments(req.files, docNames, docDescriptions)],
       });
       await client.save();
       res.json(client);

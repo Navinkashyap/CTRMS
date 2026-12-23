@@ -17,7 +17,7 @@ export const upload = createS3Uploader({
 });
 
 
-// Optional display names sent by the form, parallel to the uploaded files.
+// Optional display names and descriptions sent by the form, parallel to the uploaded files.
 export const takeDocumentNames = (clientData) => {
   let names = [];
   try {
@@ -27,6 +27,17 @@ export const takeDocumentNames = (clientData) => {
   }
   delete clientData.documentNames;
   return Array.isArray(names) ? names : [];
+};
+
+export const takeDocumentDescriptions = (clientData) => {
+  let descriptions = [];
+  try {
+    descriptions = JSON.parse(clientData.documentDescriptions || "[]");
+  } catch (_e) {
+    descriptions = [];
+  }
+  delete clientData.documentDescriptions;
+  return Array.isArray(descriptions) ? descriptions : [];
 };
 
 const formatClient = (client) => ({
@@ -104,10 +115,12 @@ router.post("/", upload.array("documents"), async (req, res, next) => {
   try {
     const clientData = { ...req.body };
     const docNames = takeDocumentNames(clientData);
+    const docDescriptions = takeDocumentDescriptions(clientData);
     if (req.files && req.files.length > 0) {
       clientData.documents = req.files.map((file, i) => ({
         name: (docNames[i] || "").trim() || file.originalname,
         url: uploadedFileUrl(file),
+        description: (docDescriptions[i] || "").trim(),
       }));
     }
     const client = await Client.create(clientData);
@@ -121,6 +134,7 @@ router.put("/:id", upload.array("documents"), async (req, res, next) => {
   try {
     const clientData = { ...req.body };
     const docNames = takeDocumentNames(clientData);
+    const docDescriptions = takeDocumentDescriptions(clientData);
 
     // If the request body sends existing documents as string (e.g. JSON.stringify)
     if (typeof clientData.existingDocuments === 'string') {
@@ -141,6 +155,7 @@ router.put("/:id", upload.array("documents"), async (req, res, next) => {
       const newDocs = req.files.map((file, i) => ({
         name: (docNames[i] || "").trim() || file.originalname,
         url: uploadedFileUrl(file),
+        description: (docDescriptions[i] || "").trim(),
       }));
       clientData.documents = [...clientData.documents, ...newDocs];
     }

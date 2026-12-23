@@ -116,11 +116,11 @@ const normalizeClientForForm = (client) => {
 };
 
 const inputClass =
-  'w-full px-3.5 py-2.5 bg-white border border-slate-200/90 rounded-xl text-sm font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-xs';
+  'w-full px-3 py-2 bg-white border border-slate-200/90 rounded-xl text-sm font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs';
 
-const FormField = ({ label, required, children, className = '' }) => (
-  <div className={className}>
-    <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
+const FieldBox = ({ label, required, children, className = '' }) => (
+  <div className={`py-2.5 px-3.5 rounded-xl bg-slate-50/70 border border-slate-100/80 transition-colors ${className}`}>
+    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
       {label}
       {required && <span className="text-rose-500 ml-0.5">*</span>}
     </label>
@@ -135,11 +135,11 @@ const SelectField = ({ value, onChange, required, disabled, children, className 
       onChange={onChange}
       required={required}
       disabled={disabled}
-      className={`${inputClass} appearance-none pr-9 cursor-pointer disabled:bg-slate-50 disabled:cursor-not-allowed ${className}`}
+      className={`${inputClass} appearance-none pr-9 cursor-pointer disabled:bg-slate-100/80 disabled:cursor-not-allowed ${className}`}
     >
       {children}
     </select>
-    <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 flex items-center">
+    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 flex items-center">
       <ChevronDown className="w-4 h-4" />
     </div>
   </div>
@@ -174,14 +174,14 @@ const LocationField = ({ label, value, options, onSelect, onAdd, disabled, place
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-2">
-        <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider">{label}</label>
+    <div className="py-2.5 px-3.5 rounded-xl bg-slate-50/70 border border-slate-100/80 transition-colors">
+      <div className="flex items-center justify-between mb-1">
+        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">{label}</label>
         <button
           type="button"
           onClick={() => (adding ? close() : setAdding(true))}
           disabled={disabled}
-          className="text-xs font-bold text-indigo-600 hover:text-indigo-800 disabled:text-slate-300 disabled:cursor-not-allowed"
+          className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 disabled:text-slate-300 disabled:cursor-not-allowed cursor-pointer"
         >
           {adding ? 'Cancel' : `+ Add ${label}`}
         </button>
@@ -208,7 +208,7 @@ const LocationField = ({ label, value, options, onSelect, onAdd, disabled, place
             type="button"
             onClick={save}
             disabled={busy || !name.trim()}
-            className="px-3.5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold disabled:opacity-60"
+            className="px-3 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold disabled:opacity-60 cursor-pointer"
           >
             {busy ? '...' : 'Save'}
           </button>
@@ -286,7 +286,7 @@ const NumericCountryCodeSearch = ({ value, onChange, options }) => {
           onChange={handleInputChange}
           onFocus={() => setIsOpen(true)}
           placeholder="+91"
-          className="w-full h-[42px] px-2.5 pr-6 bg-white border border-slate-200/90 rounded-xl text-sm font-semibold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-xs"
+          className="w-full h-[38px] px-2.5 pr-6 bg-white border border-slate-200/90 rounded-xl text-sm font-semibold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
         />
         <ChevronDown
           onClick={() => setIsOpen((prev) => !prev)}
@@ -350,7 +350,9 @@ export default function AddClient() {
 
   // Drag and drop documents state
   const [docRows, setDocRows] = useState([]);
+  const [documentDescription, setDocumentDescription] = useState('');
   const [isDragging, setIsDragging] = useState(false);
+  const [isNoteOpen, setIsNoteOpen] = useState(true);
   const fileInputRef = useRef(null);
 
   const [domains, setDomains] = useState([]);
@@ -578,12 +580,17 @@ export default function AddClient() {
     });
 
     if (valid.length > 0) {
+      const initialDescription = documentDescription.trim();
       const newDocs = valid.map((file) => ({
         file,
         name: file.name.replace(/\.[^.]+$/, ''),
+        description: initialDescription,
         size: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
       }));
       setDocRows((prev) => [...prev, ...newDocs]);
+      if (initialDescription) {
+        setDocumentDescription('');
+      }
     }
   };
 
@@ -668,7 +675,12 @@ export default function AddClient() {
         formDataToSend.append('existingDocuments', JSON.stringify(formData.existingDocuments || []));
       }
 
+      const fallbackDescription = documentDescription.trim();
       formDataToSend.append('documentNames', JSON.stringify(docRows.map((r) => r.name.trim())));
+      formDataToSend.append(
+        'documentDescriptions',
+        JSON.stringify(docRows.map((r) => (r.description || '').trim() || fallbackDescription))
+      );
       docRows.forEach((r) => {
         if (r.file) {
           formDataToSend.append('documents', r.file);
@@ -751,36 +763,64 @@ export default function AddClient() {
   // Currency master, plus the client's saved currency if it has since been removed.
   const currencyOptions = withCurrent(currencies.map((c) => c.name), formData.currency);
 
+  const handleCancel = () =>
+    navigate(returnTo || '/clients', returnTo ? { state: { restoreProjectDraft: true } } : undefined);
+
+  const totalDocumentsCount = (formData.existingDocuments?.length || 0) + docRows.length;
+
   return (
-    <div className="font-sans text-slate-900 pb-12 w-full space-y-6">
-      {/* Header with back button */}
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => navigate(returnTo || '/clients', returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
-            className="w-10 h-10 flex items-center justify-center rounded-2xl bg-white border border-slate-200/80 text-slate-600 hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50/50 shadow-xs transition-all shrink-0"
-            title="Go back"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-              {isEditMode ? formData.name || 'Edit Client' : 'Add New Client'}
-              {isEditMode && formData.status && (
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${getStatusBadgeClass(formData.status)}`}>
-                  {formData.status}
-                </span>
-              )}
-            </h1>
-            <p className="text-slate-500 text-sm font-medium tracking-normal mt-0.5">
-              {isEditMode ? 'Edit Client Profile & Details' : 'Client Profile & Details'}
-            </p>
+    <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
+      <div className="max-w-[1400px] mx-auto space-y-4">
+        {/* Modern Header Section (Sticky, matching ViewClient) */}
+        <div className="sticky top-0 z-30 bg-[#fafbfc]/95 backdrop-blur-md py-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
+            <div className="flex items-center gap-3.5">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="p-2.5 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-indigo-600 rounded-2xl border border-slate-200 transition-all group shrink-0 cursor-pointer"
+                title="Back to Client List"
+              >
+                <ChevronLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />
+              </button>
+              <div className="space-y-1">
+                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent flex items-center gap-2.5 flex-wrap">
+                  {formData.name.trim() || (isEditMode ? 'Edit Client' : 'Add New Client')}
+                  {formData.status && (
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${getStatusBadgeClass(formData.status)}`}>
+                      {formData.status}
+                    </span>
+                  )}
+                </h1>
+                <p className="text-slate-500 text-xs sm:text-sm font-medium tracking-wide">
+                  Client Profile &amp; Details
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="px-4 py-2.5 bg-white border border-slate-200/90 text-slate-700 hover:border-slate-300 hover:bg-slate-50 rounded-2xl text-sm font-semibold transition-all cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="admin-client-form"
+                disabled={saving}
+                className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
+              >
+                {saving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client'}
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Main Form Card */}
-        <div className="bg-white rounded-3xl shadow-[0_4px_25px_rgba(0,0,0,0.04)] border border-slate-100 overflow-hidden">
-          <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-8">
+        {/* Main Card (Two-column layout matching ViewClient) */}
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+          <form id="admin-client-form" onSubmit={handleSubmit} className="p-4 sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
             {errorMessage && (
               <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
                 <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
@@ -795,468 +835,511 @@ export default function AddClient() {
               </div>
             )}
 
-            {/* Section 1: Primary Information (No section icon) */}
-            <div>
-              <h3 className="text-base font-bold text-slate-900 mb-4">
-                Primary Information
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <FormField label="Company Name" required>
-                  <input
-                    type="text"
-                    required
-                    className={inputClass}
-                    placeholder="Company Name"
-                    value={formData.name}
-                    onChange={(e) => updateField('name', e.target.value)}
-                  />
-                </FormField>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
+              {/* Left Column: Primary, Contact, Location, Financial */}
+              <div className="space-y-4 sm:space-y-5">
+                {/* Section 1: Primary Information */}
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2">
+                    Primary Information
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <FieldBox label="Company Name" required>
+                      <input
+                        type="text"
+                        required
+                        className={inputClass}
+                        placeholder="Company Name"
+                        value={formData.name}
+                        onChange={(e) => updateField('name', e.target.value)}
+                      />
+                    </FieldBox>
 
-                <FormField label="Client Code">
-                  <input
-                    type="text"
-                    readOnly
-                    className={`${inputClass} bg-slate-50 text-slate-600 cursor-not-allowed`}
-                    value={loadingCode ? 'Loading...' : formData.membershipCode || 'MEM-195'}
-                  />
-                </FormField>
+                    <FieldBox label="Client Code">
+                      <input
+                        type="text"
+                        readOnly
+                        className={`${inputClass} bg-slate-100/80 text-slate-500 cursor-not-allowed`}
+                        value={loadingCode ? 'Loading...' : formData.membershipCode || 'MEM-195'}
+                      />
+                    </FieldBox>
 
-                <FormField label="Domain">
-                  <SelectField
-                    value={formData.domain}
-                    onChange={(e) => updateField('domain', e.target.value)}
-                  >
-                    {combinedDomains.map((dom) => (
-                      <option key={dom} value={dom}>
-                        {dom}
-                      </option>
-                    ))}
-                  </SelectField>
-                </FormField>
-
-                <FormField label="Status" required>
-                  <SelectField
-                    value={formData.status}
-                    onChange={(e) => updateField('status', e.target.value)}
-                    required
-                  >
-                    <option value="Client">Client</option>
-                    <option value="Prospect Warm">Prospect Warm</option>
-                    <option value="Prospect Cold">Prospect Cold</option>
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                    <option value="Onboarding">Onboarding</option>
-                  </SelectField>
-                </FormField>
-
-                <FormField label="Registration Date">
-                  <input
-                    type="date"
-                    className={inputClass}
-                    value={formData.registrationDate}
-                    onChange={(e) => updateField('registrationDate', e.target.value)}
-                  />
-                </FormField>
-
-                <FormField label="Created By">
-                  <input
-                    type="text"
-                    className={inputClass}
-                    placeholder="System Admin"
-                    value={formData.createdBy}
-                    onChange={(e) => updateField('createdBy', e.target.value)}
-                  />
-                </FormField>
-
-                {/* Membership Row across full width */}
-                <FormField label="Membership" className="md:col-span-2 lg:col-span-3">
-                  <div className="flex flex-wrap items-center gap-4 px-4 py-3 bg-white border border-slate-200/90 rounded-xl min-h-[46px]">
-                    {combinedMemberships.map((mName) => {
-                      const isChecked = formData.membership.includes(mName);
-                      return (
-                        <label key={mName} className="inline-flex items-center gap-2 cursor-pointer select-none group">
-                          <input
-                            type="checkbox"
-                            className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/20 cursor-pointer"
-                            checked={isChecked}
-                            onChange={(e) => {
-                              const checked = e.target.checked;
-                              setFormData((prev) => ({
-                                ...prev,
-                                membership: checked
-                                  ? [...prev.membership, mName]
-                                  : prev.membership.filter((name) => name !== mName),
-                              }));
-                            }}
-                          />
-                          <span
-                            className={`px-3 py-1 rounded-lg text-xs font-semibold tracking-wide transition-all ${
-                              isChecked
-                                ? 'bg-indigo-600 text-white shadow-xs'
-                                : 'bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100/70 border border-indigo-100/60'
-                            }`}
-                          >
-                            {mName}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </FormField>
-              </div>
-            </div>
-
-            <hr className="border-slate-100" />
-
-            {/* Section 2: Contact Information (No section icon) */}
-            <div>
-              <h3 className="text-base font-bold text-slate-900 mb-4">
-                Contact Information
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <FormField label="Email Address">
-                  <input
-                    type="email"
-                    className={inputClass}
-                    placeholder="Email Address"
-                    value={formData.email}
-                    onChange={(e) => updateField('email', e.target.value)}
-                  />
-                </FormField>
-
-                <FormField label="Phone Number">
-                  <div className="flex items-center gap-2.5 w-full">
-                    {/* Type-search numeric country code */}
-                    <NumericCountryCodeSearch
-                      value={formData.countryCode}
-                      onChange={(code) => updateField('countryCode', code)}
-                      options={dialCodes}
-                    />
-                    {/* Only numeric digits allowed in phone number */}
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={15}
-                      className="flex-1 min-w-0 px-3.5 py-2.5 bg-white border border-slate-200/90 rounded-xl text-sm font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-xs"
-                      placeholder="Phone Number"
-                      value={formData.phone}
-                      onChange={(e) => updateField('phone', e.target.value.replace(/\D/g, ''))}
-                    />
-                  </div>
-                </FormField>
-
-                <FormField label="Website">
-                  <input
-                    type="url"
-                    className={inputClass}
-                    placeholder="https://..."
-                    value={formData.website}
-                    onChange={(e) => updateField('website', e.target.value)}
-                  />
-                </FormField>
-              </div>
-            </div>
-
-            <hr className="border-slate-100" />
-
-            {/* Section 3: Location Details (No section icon; Arranged: Country, State, City, ZIP Code) */}
-            <div>
-              <h3 className="text-base font-bold text-slate-900 mb-4">
-                Location Details
-              </h3>
-              <div className="space-y-4">
-                <FormField label="Full Address">
-                  <textarea
-                    rows={2}
-                    className={`${inputClass} min-h-[76px] resize-y`}
-                    placeholder="Full Address"
-                    value={formData.address}
-                    onChange={(e) => updateField('address', e.target.value)}
-                  />
-                </FormField>
-
-                {/* Arranged in order: Country, State, City, ZIP Code */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <LocationField
-                    label="Country"
-                    value={formData.country}
-                    options={countryOptions}
-                    onSelect={selectCountry}
-                    onAdd={addCountry}
-                    placeholder="Select Country"
-                  />
-
-                  <LocationField
-                    key={formData.country}
-                    label="State"
-                    value={formData.state}
-                    options={stateOptions}
-                    onSelect={selectState}
-                    onAdd={addState}
-                    disabled={!formData.country}
-                    placeholder={
-                      !formData.country
-                        ? 'Select country first'
-                        : stateOptions.length
-                          ? 'Select State'
-                          : 'No states in master'
-                    }
-                    unlistedNote={` (not in ${formData.country})`}
-                  />
-
-                  <LocationField
-                    key={`${formData.country}|${masterState}`}
-                    label="City"
-                    value={formData.city}
-                    options={cityOptions}
-                    onSelect={selectCity}
-                    onAdd={addCity}
-                    disabled={!masterState}
-                    placeholder={
-                      !masterState
-                        ? 'Select state first'
-                        : cityOptions.length
-                          ? 'Select City'
-                          : 'No cities in master'
-                    }
-                    unlistedNote={masterState ? ` (not in ${masterState})` : ''}
-                  />
-
-                  {/* 4. ZIP Code */}
-                  <FormField label="ZIP Code">
-                    <TypeSelectionDropdown
-                      value={formData.zip || ''}
-                      onChange={(val) => updateField('zip', val)}
-                      options={availableZips}
-                      placeholder="Type or select ZIP code"
-                      inputClassName={inputClass}
-                    />
-                  </FormField>
-                </div>
-              </div>
-            </div>
-
-            <hr className="border-slate-100" />
-
-            {/* Section 4: Financial Information (No section icon) */}
-            <div>
-              <h3 className="text-base font-bold text-slate-900 mb-4">
-                Financial Information
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <FormField label="Preferred Currency">
-                  <SelectField value={formData.currency} onChange={(e) => updateField('currency', e.target.value)}>
-                    {currencyOptions.map((code) => (
-                      <option key={code} value={code}>
-                        {code === 'INR' ? 'INR (Rs.)' : code}
-                      </option>
-                    ))}
-                  </SelectField>
-                </FormField>
-
-                <FormField label="GSTIN">
-                  <input
-                    type="text"
-                    className={inputClass}
-                    placeholder="GST Number"
-                    value={formData.gstIn}
-                    onChange={(e) => updateField('gstIn', e.target.value)}
-                  />
-                </FormField>
-
-                <FormField label="VAT Number">
-                  <input
-                    type="text"
-                    className={inputClass}
-                    placeholder="VAT Number"
-                    value={formData.vat}
-                    onChange={(e) => updateField('vat', e.target.value)}
-                  />
-                </FormField>
-              </div>
-            </div>
-
-            <hr className="border-slate-100" />
-
-            {/* Section 5: Additional Information (No section icon) */}
-            <div>
-              <h3 className="text-base font-bold text-slate-900 mb-4">
-                Additional Information
-              </h3>
-              <div>
-                <FormField label="Notes / Comments">
-                  <textarea
-                    rows={4}
-                    className={`${inputClass} min-h-[110px] resize-y`}
-                    placeholder="Enter any notes or comments about this client..."
-                    value={formData.notes || ''}
-                    onChange={(e) => updateField('notes', e.target.value)}
-                  />
-                </FormField>
-              </div>
-            </div>
-
-            <hr className="border-slate-100" />
-
-            {/* Section 6: Uploaded Documents (No section icon; Drag and Drop Zone) */}
-            <div>
-              <h3 className="text-base font-bold text-slate-900 mb-4">
-                Uploaded Documents
-              </h3>
-
-              {/* Drag and Drop Zone */}
-              <div
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`relative flex flex-col items-center justify-center p-8 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${
-                  isDragging
-                    ? 'border-indigo-500 bg-indigo-50/70 scale-[1.008]'
-                    : 'border-slate-200 bg-slate-50/40 hover:bg-slate-50 hover:border-indigo-300'
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  accept={ALLOWED_DOC_EXTENSIONS.join(',')}
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files) handleFilesAdded(e.target.files);
-                    e.target.value = '';
-                  }}
-                />
-                <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 mb-3 shadow-xs">
-                  <UploadCloud className="w-6 h-6" />
-                </div>
-                <p className="text-sm font-bold text-slate-800 text-center mb-1">
-                  {isDragging ? 'Drop your files here to attach' : 'Drag & drop client documents here, or click to browse'}
-                </p>
-                <p className="text-xs text-slate-400 text-center max-w-sm mb-3">
-                  PDF, DOCX, XLSX, CSV, JPG, PNG up to 10 MB per file
-                </p>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    fileInputRef.current?.click();
-                  }}
-                  className="px-4 py-2 text-xs font-bold text-indigo-600 bg-white border border-slate-200 rounded-xl hover:bg-indigo-50 hover:border-indigo-200 transition-all shadow-xs"
-                >
-                  Browse Files
-                </button>
-              </div>
-
-              {/* Files list (uploaded in current session) */}
-              {docRows.length > 0 && (
-                <div className="mt-4 space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Attached Files ({docRows.length})</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {docRows.map((doc, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 group hover:bg-white hover:border-indigo-200 transition-all shadow-xs"
+                    <FieldBox label="Domain">
+                      <SelectField
+                        value={formData.domain}
+                        onChange={(e) => updateField('domain', e.target.value)}
                       >
-                        <div className="flex items-center gap-3 overflow-hidden flex-1 min-w-0 mr-2">
-                          <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                            <FileText className="w-4 h-4" />
-                          </div>
-                          <div className="overflow-hidden flex-1 min-w-0">
+                        {combinedDomains.map((dom) => (
+                          <option key={dom} value={dom}>
+                            {dom}
+                          </option>
+                        ))}
+                      </SelectField>
+                    </FieldBox>
+
+                    <FieldBox label="Status" required>
+                      <SelectField
+                        value={formData.status}
+                        onChange={(e) => updateField('status', e.target.value)}
+                        required
+                      >
+                        <option value="Client">Client</option>
+                        <option value="Prospect Warm">Prospect Warm</option>
+                        <option value="Prospect Cold">Prospect Cold</option>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                        <option value="Onboarding">Onboarding</option>
+                      </SelectField>
+                    </FieldBox>
+
+                    <FieldBox label="Registration Date">
+                      <input
+                        type="date"
+                        className={inputClass}
+                        value={formData.registrationDate}
+                        onChange={(e) => updateField('registrationDate', e.target.value)}
+                      />
+                    </FieldBox>
+
+                    <FieldBox label="Created By">
+                      <input
+                        type="text"
+                        className={inputClass}
+                        placeholder="System Admin"
+                        value={formData.createdBy}
+                        onChange={(e) => updateField('createdBy', e.target.value)}
+                      />
+                    </FieldBox>
+
+                    <FieldBox label="Membership" className="sm:col-span-2">
+                      <div className="flex flex-wrap items-center gap-2.5 px-3 py-2 bg-white border border-slate-200/90 rounded-xl min-h-[40px]">
+                        {combinedMemberships.map((mName) => {
+                          const isChecked = formData.membership.includes(mName);
+                          return (
+                            <label key={mName} className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/20 cursor-pointer"
+                                checked={isChecked}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    membership: checked
+                                      ? [...prev.membership, mName]
+                                      : prev.membership.filter((name) => name !== mName),
+                                  }));
+                                }}
+                              />
+                              <span
+                                className={`px-2 py-0.5 rounded text-[11px] font-bold tracking-wide transition-all ${
+                                  isChecked
+                                    ? 'bg-indigo-600 text-white shadow-2xs'
+                                    : 'bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100/70'
+                                }`}
+                              >
+                                {mName}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </FieldBox>
+                  </div>
+                </div>
+
+                {/* Section 2: Contact Information */}
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2">
+                    Contact Information
+                  </h3>
+                  <div className="grid grid-cols-1 gap-2.5">
+                    <FieldBox label="Email Address">
+                      <input
+                        type="email"
+                        className={inputClass}
+                        placeholder="Email Address"
+                        value={formData.email}
+                        onChange={(e) => updateField('email', e.target.value)}
+                      />
+                    </FieldBox>
+
+                    <FieldBox label="Phone Number">
+                      <div className="flex items-center gap-2 w-full">
+                        <NumericCountryCodeSearch
+                          value={formData.countryCode}
+                          onChange={(code) => updateField('countryCode', code)}
+                          options={dialCodes}
+                        />
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={15}
+                          className={`flex-1 min-w-0 ${inputClass}`}
+                          placeholder="Phone Number"
+                          value={formData.phone}
+                          onChange={(e) => updateField('phone', e.target.value.replace(/\D/g, ''))}
+                        />
+                      </div>
+                    </FieldBox>
+
+                    <FieldBox label="Website">
+                      <input
+                        type="url"
+                        className={inputClass}
+                        placeholder="https://..."
+                        value={formData.website}
+                        onChange={(e) => updateField('website', e.target.value)}
+                      />
+                    </FieldBox>
+                  </div>
+                </div>
+
+                {/* Section 3: Location Details */}
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2">
+                    Location Details
+                  </h3>
+                  <div className="mb-2.5">
+                    <FieldBox label="Full Address">
+                      <textarea
+                        rows={2}
+                        className={`${inputClass} min-h-[64px] resize-y`}
+                        placeholder="Full Address"
+                        value={formData.address}
+                        onChange={(e) => updateField('address', e.target.value)}
+                      />
+                    </FieldBox>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <LocationField
+                      label="Country"
+                      value={formData.country}
+                      options={countryOptions}
+                      onSelect={selectCountry}
+                      onAdd={addCountry}
+                      placeholder="Select Country"
+                    />
+
+                    <LocationField
+                      key={formData.country}
+                      label="State"
+                      value={formData.state}
+                      options={stateOptions}
+                      onSelect={selectState}
+                      onAdd={addState}
+                      disabled={!formData.country}
+                      placeholder={
+                        !formData.country
+                          ? 'Select country first'
+                          : stateOptions.length
+                            ? 'Select State'
+                            : 'No states in master'
+                      }
+                      unlistedNote={` (not in ${formData.country})`}
+                    />
+
+                    <LocationField
+                      key={`${formData.country}|${masterState}`}
+                      label="City"
+                      value={formData.city}
+                      options={cityOptions}
+                      onSelect={selectCity}
+                      onAdd={addCity}
+                      disabled={!masterState}
+                      placeholder={
+                        !masterState
+                          ? 'Select state first'
+                          : cityOptions.length
+                            ? 'Select City'
+                            : 'No cities in master'
+                      }
+                      unlistedNote={masterState ? ` (not in ${masterState})` : ''}
+                    />
+
+                    <FieldBox label="ZIP Code">
+                      <TypeSelectionDropdown
+                        value={formData.zip || ''}
+                        onChange={(val) => updateField('zip', val)}
+                        options={availableZips}
+                        placeholder="Type or select ZIP code"
+                        inputClassName={inputClass}
+                      />
+                    </FieldBox>
+                  </div>
+                </div>
+
+                {/* Section 4: Financial Information */}
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2">
+                    Financial Information
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <FieldBox label="Preferred Currency">
+                      <SelectField value={formData.currency} onChange={(e) => updateField('currency', e.target.value)}>
+                        {currencyOptions.map((code) => (
+                          <option key={code} value={code}>
+                            {code === 'INR' ? 'INR (Rs.)' : code}
+                          </option>
+                        ))}
+                      </SelectField>
+                    </FieldBox>
+
+                    <FieldBox label="GSTIN">
+                      <input
+                        type="text"
+                        className={inputClass}
+                        placeholder="GST Number"
+                        value={formData.gstIn}
+                        onChange={(e) => updateField('gstIn', e.target.value)}
+                      />
+                    </FieldBox>
+
+                    <FieldBox label="VAT Number">
+                      <input
+                        type="text"
+                        className={inputClass}
+                        placeholder="VAT Number"
+                        value={formData.vat}
+                        onChange={(e) => updateField('vat', e.target.value)}
+                      />
+                    </FieldBox>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Note & Uploaded Documents (matching ViewClient) */}
+              <div className="space-y-4 sm:space-y-5">
+                {/* Section: Note (Collapsible like ViewClient) */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setIsNoteOpen((prev) => !prev)}
+                    className="w-full flex items-center justify-between mb-2 group cursor-pointer text-left focus:outline-none"
+                  >
+                    <h3 className="text-sm sm:text-base font-bold text-slate-800">
+                      Note
+                    </h3>
+                    <div className="p-1 rounded-lg bg-slate-50 group-hover:bg-indigo-50 text-slate-400 group-hover:text-indigo-600 transition-colors">
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-200 ${
+                          isNoteOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
+                  </button>
+                  {isNoteOpen && (
+                    <div className="py-2.5 px-3.5 rounded-xl bg-slate-50/70 border border-slate-100/80 transition-colors">
+                      <textarea
+                        rows={4}
+                        className={`${inputClass} min-h-[110px] resize-y`}
+                        placeholder="Enter any notes or comments about this client..."
+                        value={formData.notes || ''}
+                        onChange={(e) => updateField('notes', e.target.value)}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Section: Uploaded Documents */}
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2 flex items-center gap-2">
+                    Uploaded Documents
+                    {totalDocumentsCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold">
+                        {totalDocumentsCount}
+                      </span>
+                    )}
+                  </h3>
+
+                  <FieldBox label="Document Description" className="mb-2.5">
+                    <input
+                      type="text"
+                      className={inputClass}
+                      placeholder="Add a description for uploaded document(s) (optional)"
+                      value={documentDescription}
+                      onChange={(e) => setDocumentDescription(e.target.value)}
+                    />
+                  </FieldBox>
+
+                  {/* Drag and Drop Zone */}
+                  <div
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`relative flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed transition-all cursor-pointer ${
+                      isDragging
+                        ? 'border-indigo-500 bg-indigo-50/70 scale-[1.005]'
+                        : 'border-slate-200 bg-slate-50/40 hover:bg-slate-50/80 hover:border-indigo-300'
+                    }`}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept={ALLOWED_DOC_EXTENSIONS.join(',')}
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files) handleFilesAdded(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 mb-2.5">
+                      <UploadCloud className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 text-center mb-0.5">
+                      {isDragging ? 'Drop your files here to attach' : 'Drag & drop client documents here, or click to browse'}
+                    </p>
+                    <p className="text-[11px] text-slate-400 text-center max-w-sm mb-2.5">
+                      PDF, DOCX, XLSX, CSV, JPG, PNG up to 10 MB per file
+                    </p>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        fileInputRef.current?.click();
+                      }}
+                      className="px-3.5 py-1.5 text-xs font-bold text-indigo-600 bg-white border border-slate-200 rounded-xl hover:bg-indigo-50 hover:border-indigo-200 transition-all shadow-2xs cursor-pointer"
+                    >
+                      Browse Files
+                    </button>
+                  </div>
+
+                  {/* Files list (uploaded in current session) */}
+                  {docRows.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Attached Files ({docRows.length})
+                      </p>
+                      <div className="grid grid-cols-1 gap-2.5">
+                        {docRows.map((doc, idx) => (
+                          <div
+                            key={idx}
+                            className="flex flex-col gap-2 p-3 rounded-xl bg-slate-50/70 hover:bg-white border border-slate-100/80 hover:border-indigo-100 hover:shadow-xs transition-all"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5 overflow-hidden flex-1 min-w-0">
+                                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-500 flex items-center justify-center shrink-0">
+                                  <FileText className="w-4 h-4" />
+                                </div>
+                                <div className="overflow-hidden flex-1 min-w-0">
+                                  <input
+                                    type="text"
+                                    value={doc.name}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setDocRows((prev) =>
+                                        prev.map((item, i) => (i === idx ? { ...item, name: val } : item))
+                                      );
+                                    }}
+                                    className="w-full text-xs sm:text-sm font-semibold text-slate-800 bg-transparent border-none p-0 focus:outline-none focus:ring-0 truncate"
+                                    placeholder="Document name"
+                                  />
+                                  <p className="text-[10px] text-slate-400 font-medium">{doc.size}</p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeDocRow(idx)}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors shrink-0 cursor-pointer"
+                                title="Remove file"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
                             <input
                               type="text"
-                              value={doc.name}
+                              value={doc.description || ''}
                               onChange={(e) => {
                                 const val = e.target.value;
                                 setDocRows((prev) =>
-                                  prev.map((item, i) => (i === idx ? { ...item, name: val } : item))
+                                  prev.map((item, i) => (i === idx ? { ...item, description: val } : item))
                                 );
                               }}
-                              className="w-full text-xs font-bold text-slate-800 bg-transparent border-none p-0 focus:outline-none focus:ring-0 truncate"
-                              placeholder="Document name"
+                              className="w-full px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200/80 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-slate-400"
+                              placeholder="Document description (optional)"
                             />
-                            <p className="text-[10px] text-slate-400 font-medium">{doc.size}</p>
                           </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeDocRow(idx)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors shrink-0"
-                          title="Remove file"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                    </div>
+                  )}
 
-              {/* Existing documents (edit mode) */}
-              {formData.existingDocuments?.length > 0 && (
-                <div className="mt-4 space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Existing Documents ({formData.existingDocuments.length})</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {formData.existingDocuments.map((doc, idx) => (
-                      <div
-                        key={`existing-${idx}`}
-                        className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 group hover:bg-white hover:border-indigo-200 transition-all shadow-xs"
-                      >
-                        <a
-                          href={getFileUrl(doc.url)}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => handleViewDocument(e, doc.url, doc.name)}
-                          className="flex items-center gap-3 overflow-hidden flex-1 min-w-0 mr-2"
-                        >
-                          <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                            <FileText className="w-4 h-4" />
+                  {/* Existing documents (edit mode) */}
+                  {formData.existingDocuments?.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Existing Documents ({formData.existingDocuments.length})
+                      </p>
+                      <div className="grid grid-cols-1 gap-2.5">
+                        {formData.existingDocuments.map((doc, idx) => (
+                          <div
+                            key={`existing-${idx}`}
+                            className="flex flex-col gap-2 p-3 rounded-xl bg-slate-50/70 hover:bg-white border border-slate-100/80 hover:border-indigo-100 hover:shadow-xs transition-all"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <a
+                                href={getFileUrl(doc.url)}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(e) => handleViewDocument(e, doc.url, doc.name)}
+                                className="flex items-center gap-2.5 overflow-hidden flex-1 min-w-0 group"
+                              >
+                                <div className="w-8 h-8 rounded-lg bg-indigo-50 group-hover:bg-indigo-100 text-indigo-500 flex items-center justify-center shrink-0 transition-colors">
+                                  <FileText className="w-4 h-4" />
+                                </div>
+                                <div className="overflow-hidden flex-1 min-w-0">
+                                  <p className="font-semibold text-slate-800 text-xs sm:text-sm truncate group-hover:text-indigo-600" title={doc.name}>
+                                    {doc.name}
+                                  </p>
+                                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                                    Click to view
+                                  </p>
+                                </div>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => removeExistingDocument(idx)}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors shrink-0 cursor-pointer"
+                                title="Remove file"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              value={doc.description || ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  existingDocuments: prev.existingDocuments.map((item, i) =>
+                                    i === idx ? { ...item, description: val } : item
+                                  ),
+                                }));
+                              }}
+                              className="w-full px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200/80 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-slate-400"
+                              placeholder="Document description (optional)"
+                            />
                           </div>
-                          <div className="overflow-hidden flex-1 min-w-0">
-                            <p className="w-full text-xs font-bold text-slate-800 truncate" title={doc.name}>{doc.name}</p>
-                            <p className="text-[10px] text-slate-400 font-medium">Click to view document</p>
-                          </div>
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => removeExistingDocument(idx)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors shrink-0"
-                          title="Remove file"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  )}
+
+                  {docRows.length === 0 && (!formData.existingDocuments || formData.existingDocuments.length === 0) && (
+                    <p className="text-center text-xs font-medium text-slate-400 italic mt-3">
+                      No documents uploaded for this client yet.
+                    </p>
+                  )}
                 </div>
-              )}
-
-              {docRows.length === 0 && (!formData.existingDocuments || formData.existingDocuments.length === 0) && (
-                <p className="text-center text-xs font-medium text-slate-400 mt-3">
-                  No documents uploaded for this client yet.
-                </p>
-              )}
-            </div>
-
-            {/* Action Buttons */}
-            <div className="pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row gap-3 justify-end">
-              <button
-                type="button"
-                onClick={() => navigate(returnTo || '/clients', returnTo ? { state: { restoreProjectDraft: true } } : undefined)}
-                className="px-6 py-2.5 bg-white border border-slate-200/90 text-slate-700 hover:border-slate-300 hover:bg-slate-50 rounded-xl text-sm font-bold transition-all shadow-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 transition-all active:scale-95 disabled:opacity-60"
-              >
-                {saving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client'}
-              </button>
+              </div>
             </div>
           </form>
         </div>
       </div>
+    </div>
   );
 }

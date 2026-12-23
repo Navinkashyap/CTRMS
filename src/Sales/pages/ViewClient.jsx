@@ -75,13 +75,20 @@ export default function ViewClient() {
   const getFileUrl = (url) => {
     if (!url) return '';
     const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
-    if (url.startsWith('http://') || url.startsWith('https://')) {
+    if (/^https?:\/\//i.test(url)) {
       return `${apiBase}/files/view?url=${encodeURIComponent(url)}`;
     }
-    return `${apiBase.replace(/\/api\/?$/, '')}${url}`;
+    const normalizedPath = url.startsWith('/') ? url : `/${url}`;
+    return `${apiBase.replace(/\/api\/?$/, '')}${normalizedPath}`;
   };
 
   const handleViewDocument = async (e, url, name) => {
+    // Remote URLs (S3 / Cloudinary) resolve via /api/files/view, which returns a
+    // 302 redirect to a GET-signed URL. Running fetch(HEAD) across that redirect
+    // fails due to S3 CORS and HEAD-vs-GET signature mismatch, so let the anchor
+    // open the GET route directly in a new tab.
+    if (/^https?:\/\//i.test(url || '')) return;
+
     e.preventDefault();
     const href = getFileUrl(url);
     const win = window.open('', '_blank');
@@ -357,9 +364,12 @@ export default function ViewClient() {
                               <p className="font-semibold text-slate-800 text-xs sm:text-sm truncate" title={doc.name}>
                                 {doc.name}
                               </p>
-                              <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
-                                Click to view
-                              </p>
+                              {doc.description && (
+                                <p className="text-xs text-slate-600 mt-0.5 break-words">
+                                  {doc.description}
+                                </p>
+                              )}
+                              
                             </div>
                           </div>
                         </a>
