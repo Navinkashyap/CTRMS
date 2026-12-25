@@ -45,7 +45,7 @@ const billTo = (client) => ({
   client: client?._id || '',
   billToCompany: client?.name || '',
   billToAddress: [client?.address, client?.city, client?.state, client?.zip, client?.country].filter(Boolean).join(', ') || '',
-  billToEmail: client?.email || '',
+  billToEmail: client?.billingEmail || client?.email || '',
   billToPhone: client?.phone || '',
   billToGSTIN: client?.gstIn || '',
   currency: client?.currency || 'INR',
@@ -564,6 +564,11 @@ export default function AddInvoice() {
                     placeholder="GSTIN"
                   />
                 </div>
+                {selectedClient?.billingNotes && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 whitespace-pre-wrap">
+                    <b>Billing note (not printed):</b> {selectedClient.billingNotes}
+                  </p>
+                )}
               </div>
             </div>
           </div>

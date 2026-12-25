@@ -30,6 +30,7 @@ import {
   upload,
   FILE_FIELDS,
   normalizeProjectFiles,
+  sanitizeProjectBody,
 } from "./projectRoutes.js";
 import {
   upload as clientDocumentUpload,
@@ -473,7 +474,7 @@ router.get("/projects/:id", requireAuth, requirePermission("projects", "view"), 
 router.post("/projects", requireAuth, requirePermission("projects", "create"), async (req, res, next) => {
   try {
     const status = initialClientStatus(req.body.projectStatus || req.body.status);
-    const project = await Project.create({ ...req.body, status, projectStatus: status });
+    const project = await Project.create({ ...sanitizeProjectBody(req.body), status, projectStatus: status });
     res.status(201).json(project);
 
     // Same as the admin's own create route: mirror into the VMS "incoming"

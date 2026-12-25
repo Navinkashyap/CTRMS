@@ -93,6 +93,19 @@ const clientSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    // Where invoices are sent. Empty: invoices use the client's main email.
+    billingEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
+    },
+    // Internal billing instructions, shown while an invoice is being created.
+    billingNotes: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     registrationDate: {
       type: Date,
       default: Date.now,

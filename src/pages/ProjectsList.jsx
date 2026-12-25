@@ -58,6 +58,7 @@ const formatProject = (project, managerMap = {}) => ({
 const allColumns = [
   { id: 'projectName', label: 'Project Name' },
   { id: 'client', label: 'Client' },
+  { id: 'clientPO', label: 'Client PO' },
   { id: 'service', label: 'Service' },
   { id: 'manager', label: 'Manager' },
   { id: 'cgst', label: 'CGST' },
@@ -68,6 +69,19 @@ const allColumns = [
   { id: 'progress', label: 'Progress' },
   { id: 'status', label: 'Status' },
 ];
+
+const DEFAULT_COLUMNS = ['projectName', 'client', 'clientPO', 'service', 'deadline', 'progress', 'status'];
+
+// Column choices saved before Client PO existed: keep them and add the new column.
+const initialColumns = () => {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem('adm:ProjectsList.columns'));
+    if (Array.isArray(saved)) return [...new Set([...saved, 'clientPO'])];
+  } catch {
+    /* unreadable value: use the defaults */
+  }
+  return DEFAULT_COLUMNS;
+};
 
 export default function ProjectsList() {
   const navigate = useNavigate();
@@ -80,14 +94,7 @@ export default function ProjectsList() {
     useState(false);
   const [activeMenuId, setActiveMenuId] = useState(null);
 
-  const [visibleColumns, setVisibleColumns] = usePersistentState('ProjectsList.columns', [
-    'projectName',
-    'client',
-    'service',
-    'deadline',
-    'progress',
-    'status',
-  ]);
+  const [visibleColumns, setVisibleColumns] = usePersistentState('ProjectsList.columns.v2', initialColumns);
 
   const [tempVisibleColumns, setTempVisibleColumns] =
     useState(visibleColumns);
@@ -188,6 +195,7 @@ export default function ProjectsList() {
       (project) =>
         (project.projectName || '').toLowerCase().includes(query) ||
         (project.client || '').toLowerCase().includes(query) ||
+        (project.clientPO || '').toLowerCase().includes(query) ||
         (project.service || '').toLowerCase().includes(query) ||
         (project.projectId || '').toLowerCase().includes(query)
     );
@@ -412,6 +420,7 @@ export default function ProjectsList() {
                   <th className="px-6 py-4 font-semibold text-slate-500 text-xs uppercase tracking-wider">S.No.</th>
                   {visibleColumns.includes('projectName') && renderSortableHeader('projectName', 'Project Name')}
                   {visibleColumns.includes('client') && renderSortableHeader('client', 'Client')}
+                  {visibleColumns.includes('clientPO') && renderSortableHeader('clientPO', 'Client PO')}
                   {visibleColumns.includes('service') && renderSortableHeader('service', 'Service')}
                   {visibleColumns.includes('manager') && renderSortableHeader('manager', 'Manager')}
                   {visibleColumns.includes('cgst') && renderSortableHeader('cgst', 'CGST')}
@@ -488,6 +497,10 @@ export default function ProjectsList() {
                           {project.client}
                         </div>
                       </td>
+                    )}
+
+                    {visibleColumns.includes('clientPO') && (
+                      <td className="px-6 py-4 text-slate-600">{project.clientPO || '—'}</td>
                     )}
 
                     {visibleColumns.includes('service') && (

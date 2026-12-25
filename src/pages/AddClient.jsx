@@ -73,6 +73,8 @@ const getInitialFormData = () => ({
   currency: 'INR',
   gstIn: '',
   vat: '',
+  billingEmail: '',
+  billingNotes: '',
   registrationDate: new Date().toISOString().split('T')[0],
   createdBy: 'System Admin',
   notes: '',
@@ -114,6 +116,8 @@ const normalizeClientForForm = (client) => {
     portalPassword: client?.portalPassword || '',
     gstIn: client?.gstIn || '',
     vat: client?.vat || '',
+    billingEmail: client?.billingEmail || '',
+    billingNotes: client?.billingNotes || '',
     notes: client?.notes || '',
   };
 };
@@ -671,6 +675,8 @@ export default function AddClient() {
       formDataToSend.append('currency', formData.currency);
       formDataToSend.append('gstIn', formData.gstIn.trim());
       formDataToSend.append('vat', formData.vat.trim());
+      formDataToSend.append('billingEmail', formData.billingEmail.trim());
+      formDataToSend.append('billingNotes', formData.billingNotes.trim());
       formDataToSend.append('registrationDate', formData.registrationDate);
       formDataToSend.append('createdBy', formData.createdBy || 'System Admin');
       formDataToSend.append('notes', formData.notes || '');
@@ -1119,6 +1125,29 @@ export default function AddClient() {
                         placeholder="VAT Number"
                         value={formData.vat}
                         onChange={(e) => updateField('vat', e.target.value)}
+                      />
+                    </Field>
+
+                    <Field label="Bill to: Email" className="sm:col-span-3">
+                      <input
+                        name="billingEmail"
+                        type="email"
+                        multiple
+                        className={inputClass}
+                        placeholder="Invoices go to this email (blank = client email)"
+                        value={formData.billingEmail}
+                        onChange={(e) => updateField('billingEmail', e.target.value)}
+                      />
+                    </Field>
+
+                    <Field label="Billing Note" className="sm:col-span-3">
+                      <textarea
+                        name="billingNotes"
+                        rows={2}
+                        className={`${inputClass} resize-y`}
+                        placeholder="Internal billing instructions, not printed on the invoice"
+                        value={formData.billingNotes}
+                        onChange={(e) => updateField('billingNotes', e.target.value)}
                       />
                     </Field>
                   </div>

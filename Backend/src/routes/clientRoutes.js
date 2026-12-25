@@ -60,6 +60,8 @@ const formatClient = (client) => ({
   currency: client.currency,
   gstIn: client.gstIn || "",
   vat: client.vat || "",
+  billingEmail: client.billingEmail || "",
+  billingNotes: client.billingNotes || "",
   registrationDate: client.registrationDate
     ? new Date(client.registrationDate).toISOString().split("T")[0]
     : "",

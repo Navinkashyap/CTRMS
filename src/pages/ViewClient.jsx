@@ -247,6 +247,14 @@ export default function ViewClient() {
                   <Field label="VAT Number" className="sm:border-l sm:border-slate-200/80 sm:pl-4">
                     {client.vat}
                   </Field>
+                  <Field label="Bill to: Email" className="sm:col-span-3">
+                    {client.billingEmail || (client.email && (
+                      <>{client.email} <span className="text-xs font-normal text-slate-400">(client email)</span></>
+                    ))}
+                  </Field>
+                  <Field label="Billing Note" className="sm:col-span-3">
+                    {client.billingNotes && <span className="whitespace-pre-wrap">{client.billingNotes}</span>}
+                  </Field>
                 </div>
               </div>
             </div>

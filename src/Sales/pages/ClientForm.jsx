@@ -79,6 +79,8 @@ const emptyClient = {
   currency: "INR",
   gstIn: "",
   vat: "",
+  billingEmail: "",
+  billingNotes: "",
   notes: "",
   documents: [],
 };
@@ -444,6 +446,8 @@ const ClientForm = () => {
         currency: form.currency,
         gstIn: trim(form.gstIn),
         vat: trim(form.vat),
+        billingEmail: trim(form.billingEmail),
+        billingNotes: trim(form.billingNotes),
         notes: form.notes,
       };
 
@@ -846,6 +850,29 @@ const ClientForm = () => {
                         className={inputClass}
                         placeholder="VAT Number"
                         value={form.vat}
+                        onChange={handleChange}
+                      />
+                    </Field>
+
+                    <Field label="Bill to: Email" className="sm:col-span-3">
+                      <input
+                        name="billingEmail"
+                        type="email"
+                        multiple
+                        className={inputClass}
+                        placeholder="Invoices go to this email (blank = client email)"
+                        value={form.billingEmail}
+                        onChange={handleChange}
+                      />
+                    </Field>
+
+                    <Field label="Billing Note" className="sm:col-span-3">
+                      <textarea
+                        name="billingNotes"
+                        rows={2}
+                        className={`${inputClass} resize-y`}
+                        placeholder="Internal billing instructions, not printed on the invoice"
+                        value={form.billingNotes}
                         onChange={handleChange}
                       />
                     </Field>

@@ -6,6 +6,7 @@ import Job from "../models/Job.js";
 import VMSProject from "../VMS/models/VMSProject.js";
 import vmsAuth from "../VMS/middleware/vmsAuth.js";
 import { withTaskCode, withTaskCodes } from "../utils/taskCode.js";
+import { unapprovedRateMessage } from "../utils/vendorRate.js";
 import { transferDeliverablesToNextTask, getSequentialTaskContext } from "../utils/sequentialFileTransfer.js";
 
 const router = express.Router();
@@ -292,6 +293,9 @@ router.post("/", async (req, res, next) => {
     }
     if (!data.basePo) data.basePo = deriveBasePo(data.po, data.vendorCode);
 
+    const rateError = await unapprovedRateMessage(data);
+    if (rateError) return res.status(409).json({ message: rateError });
+
     stripWorkflowFields(data);
     data.taskCode = (await withTaskCode(data)).taskCode;
 
@@ -388,6 +392,16 @@ router.put("/:id", async (req, res, next) => {
         acceptedAt: null,
         pmFeedback: updates.pmFeedback ?? "",
       });
+    }
+
+    // Offering the work (to a new vendor, or again) needs an approved rate. Other
+    // edits to a PO the vendor already has are left alone.
+    const offering =
+      (updates.vendorCode && (updates.vendorCode !== job.vendorCode || !job.vendorStatus)) ||
+      (updates.vendorStatus === "Pending" && job.vendorStatus && job.vendorStatus !== "Pending");
+    if (offering) {
+      const rateError = await unapprovedRateMessage({ ...job.toObject(), ...updates });
+      if (rateError) return res.status(409).json({ message: rateError });
     }
 
     // Assigning a vendor to a PO that hasn't been offered yet publishes it as a pending offer.

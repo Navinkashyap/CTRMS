@@ -58,7 +58,7 @@ const OBJECT_ID_FIELDS = [
   "sourceLanguage",
 ];
 
-function sanitizeProjectBody(body) {
+export function sanitizeProjectBody(body) {
   const data = { ...body };
   for (const field of OBJECT_ID_FIELDS) {
     if (data[field] === "" || data[field] == null) {

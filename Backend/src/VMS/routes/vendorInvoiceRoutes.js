@@ -18,7 +18,22 @@ const ACCOUNTING_FIELDS = [
   "paidAt", "paidAmount", "paidVia", "paidBy", "paymentReference",
   "rejectedAt", "rejectedBy", "rejectionReason", "accountantNotes",
 ];
-const EDITABLE_STATUSES = ["Pending", "Draft", "Unpaid", "Processing", "Overdue"];
+// Once submitted, an invoice is locked for the vendor. Only a draft, or one
+// Accounts sent back, can be changed.
+const VENDOR_EDITABLE_STATUSES = ["Draft", "Rejected"];
+
+// Invoice Ids are typed by the vendor. Jobs link to an invoice by this number,
+// so one vendor can't use the same number twice.
+async function invoiceNoError(invoiceNo, vendorCode, excludeId) {
+  const number = String(invoiceNo || "").trim();
+  if (!number) return { status: 400, message: "Invoice Id is required." };
+  const taken = await VendorInvoice.exists({
+    invoiceNo: number,
+    vendorCode: vendorCode || "",
+    ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+  });
+  return taken ? { status: 409, message: `You have already used Invoice Id "${number}". Please enter a different one.` } : null;
+}
 
 function stripAccountingFields(body) {
   const clean = { ...body };
@@ -70,6 +85,9 @@ router.post("/", async (req, res, next) => {
   try {
     const { job: jobId, jobs: jobIds, ...rest } = req.body;
     const body = stripAccountingFields(stripCvv(rest));
+
+    const numberError = await invoiceNoError(body.invoiceNo, body.vendorCode);
+    if (numberError) return res.status(numberError.status).json({ message: numberError.message });
 
     // Extract all candidate job IDs and POs to be invoiced
     const candidateJobIds = [
@@ -148,8 +166,12 @@ router.put("/:id", async (req, res, next) => {
     const isAccountant = isAccountantRole(req.vmsAuth?.role);
     let body = stripAccountingFields(stripCvv(rest));
 
-    const current = await VendorInvoice.findById(req.params.id).select("status").lean();
+    const current = await VendorInvoice.findById(req.params.id).select("status invoiceNo vendorCode").lean();
     if (!current) return res.status(404).json({ message: "Invoice not found" });
+    if (body.invoiceNo !== undefined && String(body.invoiceNo).trim() !== current.invoiceNo) {
+      const numberError = await invoiceNoError(body.invoiceNo, current.vendorCode, current._id);
+      if (numberError) return res.status(numberError.status).json({ message: numberError.message });
+    }
 
     if (isAccountant) {
       // Accounts may correct details and add notes here, but status changes
@@ -157,11 +179,11 @@ router.put("/:id", async (req, res, next) => {
       delete body.status;
       if (rest.accountantNotes !== undefined) body.accountantNotes = rest.accountantNotes;
     } else {
-      // Vendor edits: only while the invoice is still in review, or to fix
-      // and resubmit a rejected one (which sends it back for review).
-      if (!EDITABLE_STATUSES.includes(current.status) && current.status !== "Rejected") {
+      // Vendor edits: only a draft, or to fix and resubmit a rejected invoice
+      // (which sends it back for review).
+      if (!VENDOR_EDITABLE_STATUSES.includes(current.status)) {
         return res.status(409).json({
-          message: `This invoice is already ${current.status} and can no longer be edited. Contact Accounts.`,
+          message: `This invoice has been submitted (${current.status}) and can no longer be edited. Contact Accounts.`,
         });
       }
       if (current.status === "Rejected") {
