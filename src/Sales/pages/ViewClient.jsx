@@ -1,20 +1,32 @@
-import React, { useState, useEffect } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import React, { useState, useEffect } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
-  ChevronLeft,
   ChevronDown,
   Mail,
   Phone,
-  Paperclip,
   FileText,
   LoaderCircle,
   AlertCircle,
-  Plus
-} from 'lucide-react';
-import { getClient, getContacts, getProjects } from '../lib/salesApi';
-import { hasSalesPermission } from '../lib/permissions';
-import { contactName, formatPhone } from '../lib/format';
-import { projectStatusStyle } from '../../lib/projectStatus';
+  Plus,
+} from "lucide-react";
+import { getClient, getContacts, getProjects } from "../lib/salesApi";
+import { hasSalesPermission } from "../lib/permissions";
+import { contactName, formatPhone } from "../lib/format";
+import { projectStatusStyle } from "../../lib/projectStatus";
+
+const Field = ({ label, children, className = "" }) => (
+  <div className={className}>
+    <p className="text-xs font-medium text-slate-500 mb-0.5">{label}</p>
+    <div className="text-sm font-semibold text-slate-900 break-words">{children || "-"}</div>
+  </div>
+);
+
+const statusStyle = (status) => {
+  if (["Active", "Client"].includes(status)) return { pill: "text-emerald-800 bg-emerald-50", dot: "bg-emerald-500" };
+  if (["Onboarding", "Prospect Warm"].includes(status)) return { pill: "text-amber-800 bg-amber-50", dot: "bg-amber-500" };
+  if (status === "Prospect Cold") return { pill: "text-sky-800 bg-sky-50", dot: "bg-sky-500" };
+  return { pill: "text-slate-600 bg-slate-100", dot: "bg-slate-400" };
+};
 
 export default function ViewClient() {
   const navigate = useNavigate();
@@ -35,7 +47,7 @@ export default function ViewClient() {
           const data = await getClient(id);
           setClient(data);
         } catch (err) {
-          setError(err.response?.data?.message || 'Failed to load client details.');
+          setError(err.response?.data?.message || "Failed to load client details.");
         } finally {
           setLoading(false);
         }
@@ -47,7 +59,7 @@ export default function ViewClient() {
   useEffect(() => {
     if (!client?._id) return;
 
-    if (hasSalesPermission('contacts', 'view')) {
+    if (hasSalesPermission("contacts", "view")) {
       getContacts({ clientId: client._id })
         .then((all) => {
           const list = Array.isArray(all) ? all : all?.contacts || [];
@@ -58,7 +70,7 @@ export default function ViewClient() {
         .catch(() => setContacts([]));
     }
 
-    if (hasSalesPermission('projects', 'view')) {
+    if (hasSalesPermission("projects", "view")) {
       getProjects({ clientId: client._id })
         .then((all) => {
           const list = Array.isArray(all) ? all : all?.projects || [];
@@ -73,13 +85,13 @@ export default function ViewClient() {
   // Documents live in a private S3 bucket, so an absolute URL has to be fetched
   // through /api/files/view, which redirects to a short-lived signed link.
   const getFileUrl = (url) => {
-    if (!url) return '';
-    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+    if (!url) return "";
+    const apiBase = import.meta.env.VITE_API_BASE_URL || "/api";
     if (/^https?:\/\//i.test(url)) {
       return `${apiBase}/files/view?url=${encodeURIComponent(url)}`;
     }
-    const normalizedPath = url.startsWith('/') ? url : `/${url}`;
-    return `${apiBase.replace(/\/api\/?$/, '')}${normalizedPath}`;
+    const normalizedPath = url.startsWith("/") ? url : `/${url}`;
+    return `${apiBase.replace(/\/api\/?$/, "")}${normalizedPath}`;
   };
 
   const handleViewDocument = async (e, url, name) => {
@@ -87,16 +99,16 @@ export default function ViewClient() {
     // 302 redirect to a GET-signed URL. Running fetch(HEAD) across that redirect
     // fails due to S3 CORS and HEAD-vs-GET signature mismatch, so let the anchor
     // open the GET route directly in a new tab.
-    if (/^https?:\/\//i.test(url || '')) return;
+    if (/^https?:\/\//i.test(url || "")) return;
 
     e.preventDefault();
     const href = getFileUrl(url);
-    const win = window.open('', '_blank');
+    const win = window.open("", "_blank");
     try {
-      const res = await fetch(href, { method: 'HEAD' });
-      if (!res.ok) throw new Error('missing');
+      const res = await fetch(href, { method: "HEAD" });
+      if (!res.ok) throw new Error("missing");
       if (win) win.location.href = href;
-      else window.open(href, '_blank', 'noreferrer');
+      else window.open(href, "_blank", "noreferrer");
     } catch {
       if (win) win.close();
       alert(`"${name}" could not be opened — this file is missing on the server and needs to be re-uploaded.`);
@@ -114,15 +126,16 @@ export default function ViewClient() {
 
   if (error || !client) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 bg-white rounded-3xl border border-slate-100 shadow-sm mx-auto max-w-md mt-10">
+      <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs mx-auto max-w-md mt-10">
         <div className="w-16 h-16 bg-rose-50 rounded-2xl flex items-center justify-center mb-4">
           <AlertCircle className="w-8 h-8 text-rose-500" />
         </div>
         <h2 className="text-2xl font-bold text-slate-800 mb-2">Client Not Found</h2>
         <p className="text-slate-500 mb-8">{error || "We couldn't find the details for this client."}</p>
         <button
-          onClick={() => navigate('/sales/clients')}
-          className="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition active:scale-95 cursor-pointer"
+          type="button"
+          onClick={() => navigate("/sales/clients")}
+          className="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-sm hover:bg-indigo-700 transition active:scale-95 cursor-pointer"
         >
           Back to Client List
         </button>
@@ -130,309 +143,326 @@ export default function ViewClient() {
     );
   }
 
-  const DetailItem = ({ label, value }) => (
-    <div className="py-2.5 px-3.5 rounded-xl bg-slate-50/70 transition-colors">
-      <div className="flex-1 min-w-0">
-        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">{label}</p>
-        <p className="font-semibold text-slate-800 text-sm break-words">{value || '-'}</p>
-      </div>
-    </div>
-  );
+  const badge = statusStyle(client.status);
 
   return (
-    <div className="font-sans text-slate-900 w-full animate-in fade-in duration-700">
-      <div className="w-full space-y-4">
-        {/* Modern Header Section (Sticky / Non-scrollable) */}
-        <div className="sticky top-0 z-30 bg-[#f1f5f9]/95 backdrop-blur-md pb-1">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
-            <div className="flex items-center gap-3.5">
-              <button
-                type="button"
-                onClick={() => navigate('/sales/clients')}
-                className="p-2.5 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-indigo-600 rounded-2xl border border-slate-200 transition-all group shrink-0 cursor-pointer"
-                title="Back to Client List"
-              >
-                <ChevronLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />
-              </button>
-              <div className="space-y-1">
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent flex items-center gap-2.5 flex-wrap">
+    <div className="font-sans text-slate-900 pb-6 animate-in fade-in duration-500">
+      <div className="max-w-[1400px] mx-auto">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+          {/* Card Header */}
+          <div className="px-6 py-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
                   {client.name}
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${['Active', 'Client'].includes(client.status)
-                      ? 'text-emerald-700 bg-emerald-50 border border-emerald-200'
-                      : ['Onboarding', 'Prospect Warm'].includes(client.status)
-                        ? 'text-amber-700 bg-amber-50 border border-amber-200'
-                        : client.status === 'Prospect Cold'
-                          ? 'text-blue-700 bg-blue-50 border border-blue-200'
-                          : 'text-slate-600 bg-slate-100 border border-slate-200'
-                      }`}
-                  >
+                </h1>
+                {client.status && (
+                  <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap ${badge.pill}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
                     {client.status}
                   </span>
-                </h1>
-                <p className="text-slate-500 text-xs sm:text-sm font-medium tracking-wide">
-                  Client Profile & Details
-                </p>
+                )}
               </div>
+              <p className="text-sm font-medium text-slate-500 mt-0.5">
+                Client Profile &amp; Details
+              </p>
             </div>
-            {hasSalesPermission('clients', 'edit') && (
+            <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
-                onClick={() => navigate(`/sales/clients/edit/${client._id}`, { state: { client } })}
-                className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95 justify-center cursor-pointer"
+                onClick={() => navigate("/sales/clients")}
+                className="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all cursor-pointer"
               >
-                Edit Profile
+                Back
               </button>
-            )}
+              {hasSalesPermission("clients", "edit") && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/sales/clients/edit/${client._id}`, { state: { client } })}
+                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 cursor-pointer"
+                >
+                  Edit Profile
+                </button>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Details Grid */}
-        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
-          <div className="p-4 sm:p-6 lg:p-7">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
-              <div className="space-y-4 sm:space-y-5">
-                {/* Section 1: Primary Info */}
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2">
-                    Primary Information
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <DetailItem label="Company Name" value={client.name} />
-                    <DetailItem label="Client Code" value={client.membershipCode?.replace('CLI-', '')} />
-                    <DetailItem label="Domain" value={client.domain} />
-                    <DetailItem
-                      label="Membership"
-                      value={
-                        Array.isArray(client.membership) && client.membership.length > 0 ? (
-                          <div className="flex flex-wrap gap-1 mt-0.5">
-                            {client.membership.map((m, i) => (
-                              <span key={i} className="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded text-[10px] font-bold">
-                                {m}
-                              </span>
-                            ))}
-                          </div>
-                        ) : client.membership || '-'
-                      }
-                    />
-                    <DetailItem label="Registration Date" value={client.registrationDate} />
-                    <DetailItem label="Created By" value={client.createdBy} />
-                  </div>
-                </div>
-
-                {/* Section 2: Contact Info */}
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2">
-                    Contact Information
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-1 gap-2.5">
-                    <DetailItem label="Email Address" value={client.email} />
-                    <DetailItem label="Phone Number" value={client.phone} />
-                    <DetailItem label="Website" value={
-                      client.website ? (
-                        <a href={client.website} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">
-                          {client.website}
-                        </a>
-                      ) : '-'
-                    } />
-                  </div>
-                </div>
-
-                {/* Section 3: Location Details */}
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2">
-                    Location Details
-                  </h3>
-                  <div className="mb-2.5">
-                    <DetailItem label="Full Address" value={client.address} />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <DetailItem label="City" value={client.city} />
-                    <DetailItem label="State" value={client.state} />
-                    <DetailItem label="Country" value={client.country} />
-                    <DetailItem label="ZIP Code" value={client.zip} />
-                  </div>
-                </div>
-
-                {/* Section 4: Financial */}
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2">
-                    Financial Information
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <DetailItem label="Preferred Currency" value={client.currency} />
-                    <DetailItem label="GSTIN" value={client.gstIn} />
-                    <DetailItem label="VAT Number" value={client.vat} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-4 sm:space-y-5">
-                {/* Section: Note */}
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setIsNoteOpen(prev => !prev)}
-                    className="w-full flex items-center justify-between mb-2 group cursor-pointer text-left focus:outline-none"
-                  >
-                    <h3 className="text-sm sm:text-base font-bold text-slate-800">
-                      Note
-                    </h3>
-                    <div className="p-1 rounded-lg bg-slate-50 group-hover:bg-indigo-50 text-slate-400 group-hover:text-indigo-600 transition-colors">
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-200 ${
-                          isNoteOpen ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </div>
-                  </button>
-                  {isNoteOpen && (
-                    <div className="py-2.5 px-3.5 rounded-xl bg-slate-50/70 transition-colors">
-                      <p className="font-medium text-slate-700 text-sm whitespace-pre-wrap leading-relaxed">
-                        {client.notes || <span className="italic text-slate-400">No notes provided for this client.</span>}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Section: Contacts */}
-                {hasSalesPermission('contacts', 'view') && (
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <h3 className="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
-                        Contacts
-                        <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold">{contacts.length}</span>
-                      </h3>
-                      {hasSalesPermission('contacts', 'add') && (
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/sales/contacts/add?clientId=${client._id}`)}
-                          className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" /> Add Contact
-                        </button>
-                      )}
-                    </div>
-                    {contacts.length > 0 ? (
-                      <div className="space-y-2">
-                        {contacts.map((c) => (
-                          <div
-                            key={c._id}
-                            onClick={() => navigate(`/sales/contacts/view/${c._id}`, { state: { contact: c } })}
-                            className="p-3 rounded-xl bg-slate-50/70 hover:bg-white border border-transparent hover:border-indigo-100 hover:shadow-xs transition-all cursor-pointer"
+          {/* Card Body */}
+          <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left Column */}
+            <div className="lg:col-span-7 divide-y divide-slate-200/80">
+              {/* Primary Information */}
+              <div className="pb-5">
+                <h3 className="text-sm font-bold text-slate-900 mb-3">
+                  Primary Information
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3.5">
+                  <Field label="Company Name">{client.name}</Field>
+                  <Field label="Client Code">{client.membershipCode?.replace("CLI-", "")}</Field>
+                  <Field label="Domain">{client.domain}</Field>
+                  <Field label="Membership">
+                    {Array.isArray(client.membership) && client.membership.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 mt-0.5">
+                        {client.membership.map((m, i) => (
+                          <span
+                            key={i}
+                            className="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded text-xs font-semibold"
                           >
-                            <p className="font-semibold text-slate-800 text-sm capitalize">{contactName(c)}</p>
-                            <p className="text-xs text-slate-500">
-                              {[c.designation, c.department].filter(Boolean).join(' · ') || '—'}
-                            </p>
-                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
-                              {c.email && <span className="flex items-center gap-1"><Mail className="w-3 h-3" />{c.email}</span>}
-                              {c.phone && <span className="flex items-center gap-1"><Phone className="w-3 h-3" />{formatPhone(c.countryCode, c.phone)}</span>}
-                            </div>
-                          </div>
+                            {m}
+                          </span>
                         ))}
                       </div>
                     ) : (
-                      <div className="py-4 text-center bg-slate-50/30 rounded-xl border border-dashed border-slate-200">
-                        <p className="text-xs font-medium text-slate-400 italic">No contacts for this client.</p>
-                      </div>
+                      client.membership || "-"
                     )}
+                  </Field>
+                  <Field label="Registration Date">{client.registrationDate}</Field>
+                  <Field label="Created By">{client.createdBy}</Field>
+                </div>
+              </div>
+
+              {/* Contact Information */}
+              <div className="py-5">
+                <h3 className="text-sm font-bold text-slate-900 mb-3">
+                  Contact Information
+                </h3>
+                <div className="space-y-3">
+                  <Field label="Email Address">{client.email}</Field>
+                  {client.phone && <Field label="Phone Number">{client.phone}</Field>}
+                  <Field label="Website">
+                    {client.website ? (
+                      <a
+                        href={client.website}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-indigo-600 hover:underline"
+                      >
+                        {client.website}
+                      </a>
+                    ) : (
+                      "-"
+                    )}
+                  </Field>
+                </div>
+              </div>
+
+              {/* Location Details */}
+              <div className="py-5">
+                <h3 className="text-sm font-bold text-slate-900 mb-3">
+                  Location Details
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-3.5">
+                  <Field label="Full Address">{client.address}</Field>
+                  <Field label="City" className="sm:border-l sm:border-slate-200/80 sm:pl-4">
+                    {client.city}
+                  </Field>
+                  <Field label="State" className="sm:border-l sm:border-slate-200/80 sm:pl-4">
+                    {client.state}
+                  </Field>
+                  <Field label="Country">{client.country}</Field>
+                  <Field label="ZIP Code" className="sm:border-l sm:border-slate-200/80 sm:pl-4">
+                    {client.zip}
+                  </Field>
+                </div>
+              </div>
+
+              {/* Financial Information */}
+              <div className="pt-5">
+                <h3 className="text-sm font-bold text-slate-900 mb-3">
+                  Financial Information
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <Field label="Preferred Currency">{client.currency}</Field>
+                  <Field label="GSTIN" className="sm:border-l sm:border-slate-200/80 sm:pl-4">
+                    {client.gstIn}
+                  </Field>
+                  <Field label="VAT Number" className="sm:border-l sm:border-slate-200/80 sm:pl-4">
+                    {client.vat}
+                  </Field>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column */}
+            <div className="lg:col-span-5 space-y-5">
+              {/* Note */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setIsNoteOpen((prev) => !prev)}
+                  className="w-full flex items-center justify-between mb-2 group cursor-pointer text-left focus:outline-none"
+                >
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Note
+                  </h3>
+                  <div className="p-1 rounded-lg bg-slate-50 group-hover:bg-indigo-50 text-slate-400 group-hover:text-indigo-600 transition-colors">
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform duration-200 ${
+                        isNoteOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </div>
+                </button>
+                {isNoteOpen && (
+                  <div className="py-3 px-4 rounded-xl bg-slate-50/80 border border-slate-200/60">
+                    <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                      {client.notes || <span className="italic text-slate-400">No notes provided for this client.</span>}
+                    </p>
                   </div>
                 )}
+              </div>
 
-                {/* Section: Uploaded Documents */}
+              {/* Contacts */}
+              {hasSalesPermission("contacts", "view") && (
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-800 mb-2">
-                    Uploaded Documents
-                  </h3>
-                  {client.documents && client.documents.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-1 gap-2.5">
-                      {client.documents.map((doc, i) => (
-                        <a
-                          key={i}
-                          href={getFileUrl(doc.url)}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => handleViewDocument(e, doc.url, doc.name)}
-                          className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl bg-slate-50/70 hover:bg-white border border-transparent hover:border-indigo-100 hover:shadow-xs transition-all group"
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      Contacts
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold">
+                        {contacts.length}
+                      </span>
+                    </h3>
+                    {hasSalesPermission("contacts", "add") && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/sales/contacts/add?clientId=${client._id}`)}
+                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Add Contact
+                      </button>
+                    )}
+                  </div>
+                  {contacts.length > 0 ? (
+                    <div className="space-y-2">
+                      {contacts.map((c) => (
+                        <div
+                          key={c._id}
+                          onClick={() => navigate(`/sales/contacts/view/${c._id}`, { state: { contact: c } })}
+                          className="p-3 rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/60 hover:border-indigo-200 transition-all cursor-pointer"
                         >
-                          <div className="flex items-center gap-2.5 overflow-hidden">
-                            <div className="w-8 h-8 rounded-lg bg-indigo-50 group-hover:bg-indigo-100 flex items-center justify-center shrink-0 transition-colors">
-                              <FileText className="w-4 h-4 text-indigo-500" />
-                            </div>
-                            <div className="overflow-hidden">
-                              <p className="font-semibold text-slate-800 text-xs sm:text-sm truncate" title={doc.name}>
-                                {doc.name}
-                              </p>
-                              {doc.description && (
-                                <p className="text-xs text-slate-600 mt-0.5 break-words">
-                                  {doc.description}
-                                </p>
+                          <p className="font-semibold text-slate-800 text-sm capitalize">{contactName(c)}</p>
+                          <p className="text-xs text-slate-500">
+                            {[c.designation, c.department].filter(Boolean).join(" · ") || "—"}
+                          </p>
+                          {(c.email || c.phone) && (
+                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
+                              {c.email && (
+                                <span className="flex items-center gap-1">
+                                  <Mail className="w-3 h-3" />
+                                  {c.email}
+                                </span>
                               )}
-                              
+                              {c.phone && (
+                                <span className="flex items-center gap-1">
+                                  <Phone className="w-3 h-3" />
+                                  {formatPhone(c.countryCode, c.phone)}
+                                </span>
+                              )}
                             </div>
-                          </div>
-                        </a>
+                          )}
+                        </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center justify-center py-4 bg-slate-50/30 rounded-xl border border-dashed border-slate-200">
-                      <Paperclip className="w-6 h-6 text-slate-200 mb-1" />
-                      <p className="text-xs font-medium text-slate-400 italic">No documents uploaded for this client.</p>
+                    <div className="py-3.5 px-4 text-center bg-slate-50/80 rounded-xl border border-slate-200/60">
+                      <p className="text-xs font-medium text-slate-400 italic">No contacts for this client.</p>
                     </div>
                   )}
                 </div>
+              )}
 
-                {/* Section: Projects */}
-                {hasSalesPermission('projects', 'view') && (
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <h3 className="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
-                        Projects
-                        <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold">{projects.length}</span>
-                      </h3>
-                      {hasSalesPermission('projects', 'create') && (
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/sales/projects/create?clientId=${client._id}`)}
-                          className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" /> Create Project
-                        </button>
-                      )}
-                    </div>
-                    {projects.length > 0 ? (
-                      <div className="space-y-2">
-                        {projects.map((p) => (
-                          <div
-                            key={p._id}
-                            onClick={() => navigate(`/sales/projects/view/${p._id}`)}
-                            className="p-3 rounded-xl bg-slate-50/70 hover:bg-white border border-transparent hover:border-indigo-100 hover:shadow-xs transition-all cursor-pointer flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <p className="font-semibold text-slate-800 text-sm truncate">
-                                {p.projectId ? `${p.projectId} — ` : ''}{p.projectName}
-                              </p>
-                              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
-                                {p.priority && <span>Priority: {p.priority}</span>}
-                                {p.deadline && <span>Due: {new Date(p.deadline).toLocaleDateString()}</span>}
-                              </div>
-                            </div>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${projectStatusStyle(p.status)}`}>
-                              {p.status}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="py-4 text-center bg-slate-50/30 rounded-xl border border-dashed border-slate-200">
-                        <p className="text-xs font-medium text-slate-400 italic">No projects for this client.</p>
-                      </div>
-                    )}
+              {/* Uploaded Documents */}
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 mb-2">
+                  Uploaded Documents
+                </h3>
+                {client.documents && client.documents.length > 0 ? (
+                  <div className="space-y-2">
+                    {client.documents.map((doc, i) => (
+                      <a
+                        key={i}
+                        href={getFileUrl(doc.url)}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => handleViewDocument(e, doc.url, doc.name)}
+                        className="flex items-center gap-3 p-3 rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/60 hover:border-indigo-200 transition-all group"
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-indigo-50 group-hover:bg-indigo-100 flex items-center justify-center shrink-0 transition-colors">
+                          <FileText className="w-4 h-4 text-indigo-500" />
+                        </div>
+                        <div className="overflow-hidden min-w-0">
+                          <p className="font-semibold text-slate-800 text-xs sm:text-sm truncate" title={doc.name}>
+                            {doc.name}
+                          </p>
+                          {doc.description && (
+                            <p className="text-xs text-slate-600 mt-0.5 break-words">
+                              {doc.description}
+                            </p>
+                          )}
+                          <p className="text-xs font-semibold text-indigo-600 mt-0.5">
+                            Click to view
+                          </p>
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-3.5 px-4 text-center bg-slate-50/80 rounded-xl border border-slate-200/60">
+                    <p className="text-xs font-medium text-slate-400 italic">No documents uploaded for this client.</p>
                   </div>
                 )}
-
               </div>
+
+              {/* Projects */}
+              {hasSalesPermission("projects", "view") && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      Projects
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold">
+                        {projects.length}
+                      </span>
+                    </h3>
+                    {hasSalesPermission("projects", "create") && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/sales/projects/create?clientId=${client._id}`)}
+                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Create Project
+                      </button>
+                    )}
+                  </div>
+                  {projects.length > 0 ? (
+                    <div className="space-y-2">
+                      {projects.map((p) => (
+                        <div
+                          key={p._id}
+                          onClick={() => navigate(`/sales/projects/view/${p._id}`)}
+                          className="p-3 rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/60 hover:border-indigo-200 transition-all cursor-pointer flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-800 text-sm truncate">
+                              {p.projectId ? `${p.projectId} — ` : ""}{p.projectName}
+                            </p>
+                            <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                              {p.priority && <span>Priority: {p.priority}</span>}
+                              {p.deadline && <span>Due: {new Date(p.deadline).toLocaleDateString()}</span>}
+                            </div>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${projectStatusStyle(p.status)}`}>
+                            {p.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-3.5 px-4 text-center bg-slate-50/80 rounded-xl border border-slate-200/60">
+                      <p className="text-xs font-medium text-slate-400 italic">No projects for this client.</p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

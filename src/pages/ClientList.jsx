@@ -414,7 +414,7 @@ export default function ClientList() {
   ];
 
   return (
-    <div className="h-full min-h-[560px] flex flex-col gap-4 p-4 sm:p-6 text-slate-900">
+    <div className="h-[calc(100vh-64px)] min-h-0 flex flex-col gap-2.5 px-4 sm:px-6 pt-2 pb-0 text-slate-900">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Client List</h1>
@@ -438,23 +438,29 @@ export default function ClientList() {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Filter by status">
-            {[['All', clients.length], ...statusCounts].map(([status, count]) => (
-              <button
-                key={status}
-                type="button"
-                aria-pressed={activeStatus === status}
-                onClick={() => setStatusFilter(status)}
-                className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${
-                  activeStatus === status ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {status}
-                <span className="ml-1.5 tabular-nums font-medium text-slate-400">{count}</span>
-              </button>
-            ))}
+      <div className="flex-1 min-h-0 flex flex-col bg-white border border-slate-200 border-b-0 rounded-t-2xl shadow-sm overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Filter by status">
+              {[['All', clients.length], ...statusCounts].map(([status, count]) => (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={activeStatus === status}
+                  onClick={() => setStatusFilter(status)}
+                  className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                    activeStatus === status ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {status}
+                  <span className="ml-1.5 tabular-nums font-medium text-slate-400">{count}</span>
+                </button>
+              ))}
+            </div>
+
+            {sel.count > 0 && (
+              <EmailBar sel={sel} rows={sortedAndFilteredClients} getEmail={(r) => r.email} />
+            )}
           </div>
 
           <div className="flex items-center gap-2 w-full md:w-auto">
@@ -481,10 +487,6 @@ export default function ClientList() {
               Columns
             </button>
           </div>
-        </div>
-
-        <div className="border-b border-slate-200 px-3 py-2">
-          <EmailBar sel={sel} rows={sortedAndFilteredClients} getEmail={(r) => r.email} />
         </div>
 
         <div className="flex-1 min-h-0 overflow-auto client-table-scroll">
@@ -585,7 +587,7 @@ export default function ClientList() {
           </table>
         </div>
 
-        <p className="border-t border-slate-200 px-4 py-2.5 text-[13px] text-slate-500">
+        <p className="border-t border-slate-200 px-4 py-2 text-[13px] text-slate-500">
           Showing <span className="font-semibold text-slate-800 tabular-nums">{sortedAndFilteredClients.length}</span> of{' '}
           <span className="font-semibold text-slate-800 tabular-nums">{clients.length}</span> clients
         </p>

@@ -187,21 +187,21 @@ export default function ContactList() {
 
   const sel = useRowSelection(filteredContacts);
   return (
-    <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
-      <div className="max-w-[1400px] mx-auto space-y-4">
-        {/* Modern Header Section (Sticky / Non-scrollable) */}
-        <div className="sticky top-0 z-30 bg-[#fafbfc]/95 backdrop-blur-md py-2.5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
-            <div className="space-y-1.5">
+    <div className="font-sans text-slate-900 h-[calc(100vh-64px)] min-h-0 flex flex-col bg-[#fafbfc] px-4 sm:px-8 pt-1.5 pb-0 animate-in fade-in duration-700">
+      <div className="max-w-[1400px] w-full mx-auto flex-1 min-h-0 flex flex-col gap-2.5">
+        {/* Header Section */}
+        <div className="shrink-0">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white py-3 px-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
+            <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
                 Contact List
               </h1>
-              <p className="text-slate-500 text-sm font-medium tracking-wide flex items-center gap-3">
-                Manage and organize your professional communication directory
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
-                  {filteredContacts.length} CONTACTS
-                </span>
-              </p>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
+                {filteredContacts.length} CONTACTS
+              </span>
+              {sel.count > 0 && (
+                <EmailBar sel={sel} rows={filteredContacts} getEmail={(r) => r.email} />
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -241,10 +241,8 @@ export default function ContactList() {
           </div>
         </div>
 
-        <EmailBar sel={sel} rows={filteredContacts} getEmail={(r) => r.email} />
-
-        <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
-          <div className="overflow-auto max-h-[calc(100vh-260px)] custom-scrollbarThin">
+        <div className="flex-1 min-h-0 flex flex-col bg-white border border-slate-100 border-b-0 rounded-t-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-auto custom-scrollbarThin">
             <table className="w-full text-left text-sm border-collapse min-w-[1000px]">
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
@@ -389,7 +387,7 @@ export default function ContactList() {
             </table>
           </div>
 
-          <div className="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
+          <div className="shrink-0 px-6 py-2.5 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
             <p className="text-sm font-medium text-slate-500">
               Showing <span className="text-slate-900 font-semibold">{filteredContacts.length}</span> of <span className="text-slate-900 font-semibold">{contacts.length}</span> contacts
             </p>

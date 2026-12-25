@@ -6,6 +6,8 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Loader2,
   Mail,
@@ -319,21 +321,21 @@ export default function ContactList() {
   const sel = useRowSelection(filteredContacts);
 
   return (
-    <div className="font-sans text-slate-900 w-full animate-in fade-in duration-700">
-      <div className="w-full space-y-4">
-        {/* Sticky Header */}
-        <div className="sticky top-0 z-30 bg-[#f1f5f9]/95 backdrop-blur-md pb-1">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
-            <div className="space-y-1.5">
+    <div className="font-sans text-slate-900 h-[calc(100vh-48px)] min-h-0 flex flex-col animate-in fade-in duration-700">
+      <div className="max-w-[1400px] w-full mx-auto flex-1 min-h-0 flex flex-col gap-2.5">
+        {/* Header Section */}
+        <div className="shrink-0">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white py-3 px-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
+            <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
                 Contact List
               </h1>
-              <p className="text-slate-500 text-sm font-medium tracking-wide flex items-center gap-3">
-                Manage and organize your professional communication directory
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
-                  {filteredContacts.length} CONTACTS
-                </span>
-              </p>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
+                {filteredContacts.length} CONTACTS
+              </span>
+              {sel.count > 0 && (
+                <EmailBar sel={sel} rows={filteredContacts} getEmail={(r) => r.email} />
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -380,16 +382,14 @@ export default function ContactList() {
         </div>
 
         {errorMessage && (
-          <div className="flex items-start gap-3 rounded-[2rem] border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-700 shadow-sm">
+          <div className="shrink-0 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-sm font-semibold text-rose-700 shadow-sm">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        <EmailBar sel={sel} rows={filteredContacts} getEmail={(r) => r.email} />
-
-        <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative">
-          <div className="overflow-auto max-h-[calc(100vh-225px)] custom-scrollbarThin">
+        <div className="flex-1 min-h-0 flex flex-col bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-auto custom-scrollbarThin">
             <table className="w-full text-left text-sm border-collapse min-w-[1000px]">
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
@@ -510,6 +510,30 @@ export default function ContactList() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          <div className="shrink-0 px-6 py-2.5 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
+            <p className="text-sm font-medium text-slate-500">
+              Showing <span className="text-slate-900 font-semibold">{filteredContacts.length}</span> of{" "}
+              <span className="text-slate-900 font-semibold">{contacts.length}</span> contacts
+            </p>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                className="p-1.5 text-slate-400 hover:text-indigo-600 transition-colors disabled:opacity-30 cursor-not-allowed"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-semibold text-sm shadow-sm shadow-indigo-200"
+              >
+                1
+              </button>
+              <button type="button" className="p-1.5 text-slate-400 hover:text-indigo-600 transition-colors">
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

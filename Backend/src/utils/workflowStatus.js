@@ -52,9 +52,9 @@ export function pmTaskStatus(job) {
     case "On Hold":
     case "In Progress":
     case "Completed":
-      return "Assigned to Vendor";
+      return "Vendors Assigned";
     default:
-      return "Assign to Vendor";
+      return "Assign a Vendor";
   }
 }
 
@@ -80,7 +80,7 @@ export function vendorTaskStatus(job) {
 
 /* ---------------- Vendor side: a whole project, as the PM sees it ---------------- */
 
-const STAGES = ["Assign to Vendor", "Assigned to Vendor", "Delivery-Accepted", "Fees Approved"];
+const STAGES = ["Assign a Vendor", "Vendors Assigned", "Delivery-Accepted", "Fees Approved"];
 
 // One task can be offered to several vendors; the offer that got furthest counts.
 function taskStage(jobs) {
@@ -88,7 +88,7 @@ function taskStage(jobs) {
   if (statuses.includes("Delivery-Rejected")) return "Delivery-Rejected";
   const furthest = STAGES.filter((s) => statuses.includes(s)).pop();
   if (furthest) return furthest;
-  return statuses.length && statuses.every((s) => s === "Task Cancelled") ? "Task Cancelled" : "Assign to Vendor";
+  return statuses.length && statuses.every((s) => s === "Task Cancelled") ? "Task Cancelled" : "Assign a Vendor";
 }
 
 // The project is only as far along as its slowest task.
@@ -119,6 +119,10 @@ export function pmProjectStatus(project, jobs) {
   for (const job of left) if (!job.taskId) stages.push(taskStage([job]));
 
   if (stages.includes("Delivery-Rejected")) return "Delivery-Rejected";
+  if (stages.includes("Assign a Vendor")) {
+    const hasAssignedTask = stages.some((s) => s !== "Assign a Vendor" && s !== "Task Cancelled");
+    return hasAssignedTask ? "Assignment Pending" : "Assign a Vendor";
+  }
   return STAGES.find((s) => stages.includes(s)) || (stages.length ? "Task Cancelled" : "Accepted by PM");
 }
 

@@ -10,10 +10,10 @@ import {
   Eye,
   LoaderCircle,
   MoreVertical,
+  Plus,
   Search,
-  Settings,
+  SlidersHorizontal,
   Trash2,
-  UserPlus,
   Users,
   X,
 } from "lucide-react";
@@ -72,15 +72,56 @@ const DEFAULT_COLUMN_ORDER = [
   "createdBy",
 ];
 
+const COLUMN_WIDTHS = {
+  name: 320,
+  membershipCode: 130,
+  domain: 180,
+  status: 140,
+  membership: 180,
+  website: 230,
+  email: 250,
+  phone: 170,
+  address: 260,
+  city: 140,
+  country: 150,
+  currency: 110,
+  registrationDate: 170,
+  createdBy: 170,
+};
+
 const COLUMN_LABELS = {
   membershipCode: "Client Code",
   ...Object.fromEntries(allColumns.map((c) => [c.id, c.label])),
 };
 
+const statusStyle = (status) => {
+  if (["Active", "Client"].includes(status)) return { pill: "text-emerald-800 bg-emerald-50", dot: "bg-emerald-500" };
+  if (["Onboarding", "Prospect Warm"].includes(status)) return { pill: "text-amber-800 bg-amber-50", dot: "bg-amber-500" };
+  if (status === "Prospect Cold") return { pill: "text-sky-800 bg-sky-50", dot: "bg-sky-500" };
+  return { pill: "text-slate-600 bg-slate-100", dot: "bg-slate-400" };
+};
+
+const initials = (name) =>
+  String(name || "?")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+
+const formatDate = (value) =>
+  value
+    ? new Date(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
+    : "";
+
+const EMPTY = <span className="text-slate-300">—</span>;
+
 export default function ClientList() {
   const navigate = useNavigate();
   const [clients, setClients] = useState([]);
   const [searchQuery, setSearchQuery] = usePersistentState("sales.clients.search", "", { session: true });
+  const [statusFilter, setStatusFilter] = usePersistentState("sales.clients.status", "All", { session: true });
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [openActionId, setOpenActionId] = useState(null);
@@ -203,8 +244,16 @@ export default function ClientList() {
     loadClients();
   }, []);
 
+  const statusCounts = useMemo(() => {
+    const counts = new Map();
+    clients.forEach((c) => c.status && counts.set(c.status, (counts.get(c.status) || 0) + 1));
+    return [...counts].sort((a, b) => b[1] - a[1]);
+  }, [clients]);
+
+  const activeStatus = statusCounts.some(([s]) => s === statusFilter) ? statusFilter : "All";
+
   const sortedAndFilteredClients = useMemo(() => {
-    let result = [...clients];
+    let result = activeStatus === "All" ? [...clients] : clients.filter((c) => c.status === activeStatus);
     const query = searchQuery.toLowerCase();
 
     if (query) {
@@ -232,7 +281,7 @@ export default function ClientList() {
     }
 
     return result;
-  }, [clients, searchQuery, sortConfig]);
+  }, [clients, searchQuery, sortConfig, activeStatus]);
 
   const requestSort = (key) => {
     let direction = "asc";
@@ -281,428 +330,365 @@ export default function ClientList() {
     setIsSettingsModalOpen(false);
   };
 
+  const widthOf = (id) => colWidths[id] || COLUMN_WIDTHS[id] || 160;
+  // 48px select box + 72px action column
+  const tableWidth = orderedVisibleColumns.reduce((sum, id) => sum + widthOf(id), 120);
+
   const renderSortableHeader = (id, label) => {
     const isSorted = sortConfig.key === id;
+    const SortIcon = !isSorted ? ArrowUpDown : sortConfig.direction === "asc" ? ArrowUp : ArrowDown;
     const { dragClassName, ...dragProps } = getDragHeaderProps(id);
     return (
       <th
         key={id}
         {...dragProps}
-        style={colWidths[id] ? { width: `${colWidths[id]}px`, minWidth: `${colWidths[id]}px`, maxWidth: `${colWidths[id]}px` } : undefined}
-        className={`relative px-4 py-3 font-semibold text-slate-500 text-xs uppercase tracking-wider hover:bg-slate-100/50 transition-colors select-none group/th hover:text-indigo-600 ${dragClassName}`}
-        title={`Sort or drag to reorder ${label}`}
+        style={{ width: widthOf(id) }}
+        aria-sort={isSorted ? (sortConfig.direction === "asc" ? "ascending" : "descending") : "none"}
+        className={`relative px-4 py-2.5 text-[13px] font-semibold text-slate-600 select-none group/th ${dragClassName}`}
       >
-        <div className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden cursor-pointer" onClick={() => requestSort(id)}>
+        <div
+          role="button"
+          tabIndex={0}
+          title={`Sort or drag to reorder ${label}`}
+          className="flex items-center gap-1.5 whitespace-nowrap overflow-hidden cursor-pointer rounded hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-500"
+          onClick={() => requestSort(id)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              requestSort(id);
+            }
+          }}
+        >
           <span className="truncate">{label}</span>
-          <span className={`shrink-0 transition-all duration-200 ${isSorted ? "text-indigo-600" : "text-slate-300 group-hover/th:text-slate-500"}`}>
-            {isSorted ? (
-              sortConfig.direction === "asc" ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
-            ) : (
-              <ArrowUpDown className="w-3.5 h-3.5 opacity-60 group-hover/th:opacity-100" />
-            )}
-          </span>
+          <SortIcon
+            className={`w-3.5 h-3.5 shrink-0 ${isSorted ? "text-indigo-600" : "text-slate-400 opacity-0 group-hover/th:opacity-100"}`}
+          />
         </div>
         <div
           data-resize-handle
           onMouseDown={(e) => startResize(e, id)}
           onClick={(e) => e.stopPropagation()}
-          className="absolute top-0 right-0 h-full w-2 cursor-col-resize hover:bg-indigo-200/60 active:bg-indigo-300"
+          className="absolute top-2 bottom-2 right-0 w-1.5 cursor-col-resize rounded-full group-hover/th:bg-slate-200 hover:!bg-indigo-400"
         />
       </th>
     );
   };
 
-  const renderClientCell = (client, colId) => {
+  const renderCell = (client, colId) => {
     switch (colId) {
-      case "membershipCode":
-        return (
-          <td key={colId} className="px-4 py-3">
-            <span className="text-slate-400 font-medium text-sm">
-              {stripMem(client.membershipCode) || "-"}
-            </span>
-          </td>
-        );
-      case "domain":
-        return (
-          <td key={colId} className="px-4 py-3">
-            <div className="flex items-center gap-2">
-              <div
-                className={`w-1.5 h-1.5 rounded-full ${["Active", "Client"].includes(client.status)
-                  ? "bg-indigo-500"
-                  : ["Onboarding", "Prospect Warm"].includes(client.status)
-                    ? "bg-amber-400"
-                    : client.status === "Prospect Cold"
-                      ? "bg-blue-400"
-                      : "bg-slate-300"
-                  }`}
-              />
-              <span className="font-medium text-slate-700">
-                {client.domain || "NA"}
-              </span>
-            </div>
-          </td>
-        );
-      case "status":
-        return (
-          <td key={colId} className="px-4 py-3">
-            <span
-              className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${["Active", "Client"].includes(client.status)
-                ? "text-emerald-700 bg-emerald-50 border border-emerald-200/60"
-                : ["Onboarding", "Prospect Warm"].includes(client.status)
-                  ? "text-amber-700 bg-amber-50 border border-amber-200/60"
-                  : client.status === "Prospect Cold"
-                    ? "text-blue-700 bg-blue-50 border border-blue-200/60"
-                    : "text-slate-600 bg-slate-50 border border-slate-200"
-                }`}
-            >
-              {client.status}
-            </span>
-          </td>
-        );
-      case "membership":
-        return (
-          <td key={colId} className="px-4 py-3">
-            <div className="flex flex-wrap gap-1">
-              {Array.isArray(client.membership) && client.membership.length > 0 ? (
-                client.membership.map((m, i) => (
-                  <span key={i} className="font-medium text-slate-700 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded text-[10px] whitespace-nowrap">
-                    {m}
-                  </span>
-                ))
-              ) : (
-                <span className="font-medium text-slate-700 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded text-[10px]">
-                  {client.membership || "PROZ"}
-                </span>
-              )}
-            </div>
-          </td>
-        );
       case "name":
         return (
-          <td key={colId} className="px-4 py-3">
-            <div className="flex flex-col">
-              <button
-                type="button"
-                onClick={() => navigate(`/sales/clients/view/${client._id}`, { state: { client } })}
-                className="text-left font-semibold text-slate-900 hover:text-indigo-600 hover:underline transition-colors cursor-pointer"
-              >
-                {client.name}
-              </button>
-            </div>
-          </td>
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              aria-hidden="true"
+              data-initials={initials(client.name)}
+              className="w-8 h-8 shrink-0 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-bold flex items-center justify-center before:content-[attr(data-initials)]"
+            />
+            <button
+              type="button"
+              onClick={() => navigate(`/sales/clients/view/${client._id}`, { state: { client } })}
+              title={client.name}
+              className="truncate text-left font-semibold text-slate-900 hover:text-indigo-700 hover:underline cursor-pointer"
+            >
+              {client.name}
+            </button>
+          </div>
         );
+      case "membershipCode":
+        return <span className="tabular-nums text-slate-500">{stripMem(client.membershipCode) || EMPTY}</span>;
+      case "status": {
+        if (!client.status) return EMPTY;
+        const style = statusStyle(client.status);
+        return (
+          <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap ${style.pill}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
+            {client.status}
+          </span>
+        );
+      }
+      case "membership": {
+        const list = [].concat(client.membership || []).filter(Boolean);
+        if (!list.length) return EMPTY;
+        return (
+          <div className="flex gap-1 overflow-hidden" title={list.join(", ")}>
+            {list.map((m) => (
+              <span key={m} className="rounded-md border border-slate-200 px-1.5 py-0.5 text-xs font-medium text-slate-600 whitespace-nowrap">
+                {m}
+              </span>
+            ))}
+          </div>
+        );
+      }
       case "website":
-        return (
-          <td key={colId} className="px-4 py-3 text-blue-600 truncate max-w-[150px]">
-            {client.website ? (
-              <a href={client.website} target="_blank" rel="noreferrer" className="hover:underline">
-                {client.website}
-              </a>
-            ) : (
-              <span className="text-slate-400">-</span>
-            )}
-          </td>
-        );
+        return client.website ? (
+          <a href={client.website} target="_blank" rel="noreferrer" title={client.website} className="text-indigo-700 hover:underline">
+            {client.website.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
+          </a>
+        ) : EMPTY;
       case "email":
-        return (
-          <td key={colId} className="px-4 py-3 text-slate-600 truncate" title={client.email || ""}>
-            {client.email || "-"}
-          </td>
-        );
-      case "phone":
-        return (
-          <td key={colId} className="px-4 py-3 text-slate-600">
-            {formatPhone(client.countryCode || client.phoneCode, client.phone) || "-"}
-          </td>
-        );
-      case "address":
-        return (
-          <td key={colId} className="px-4 py-3 text-slate-600 max-w-[200px] truncate" title={client.address}>
-            {client.address || "-"}
-          </td>
-        );
-      case "city":
-        return <td key={colId} className="px-4 py-3 text-slate-600">{client.city || "-"}</td>;
-      case "country":
-        return <td key={colId} className="px-4 py-3 text-slate-600 font-medium">{client.country || "-"}</td>;
-      case "currency":
-        return (
-          <td key={colId} className="px-4 py-3">
-            <span className="font-medium text-slate-700 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded text-xs">
-              {client.currency || "USD"}
-            </span>
-          </td>
-        );
+        return client.email ? (
+          <a href={`mailto:${client.email}`} title={client.email} className="hover:text-indigo-700 hover:underline">
+            {client.email}
+          </a>
+        ) : EMPTY;
+      case "phone": {
+        const formatted = formatPhone(client.countryCode || client.phoneCode, client.phone);
+        return formatted ? <span className="tabular-nums">{formatted}</span> : EMPTY;
+      }
       case "registrationDate":
-        return <td key={colId} className="px-4 py-3 text-slate-500">{client.registrationDate || "-"}</td>;
-      case "createdBy":
-        return (
-          <td key={colId} className="px-4 py-3">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-xs font-semibold text-indigo-600">
-                {client.createdBy?.charAt(0).toUpperCase() || "S"}
-              </div>
-              <span className="font-medium text-slate-700 text-sm whitespace-nowrap">{client.createdBy || "System Admin"}</span>
-            </div>
-          </td>
-        );
+        return client.registrationDate ? <span className="tabular-nums">{formatDate(client.registrationDate)}</span> : EMPTY;
       default:
-        return null;
+        return client[colId] ? <span title={client[colId]}>{client[colId]}</span> : EMPTY;
     }
   };
 
   const sel = useRowSelection(sortedAndFilteredClients);
+  const isFiltered = Boolean(searchQuery) || activeStatus !== "All";
+
+  const actions = (client) => [
+    { label: "View Details", icon: <Eye className="w-4 h-4" />, run: () => navigate(`/sales/clients/view/${client._id}`, { state: { client } }) },
+    ...(hasSalesPermission("contacts", "view")
+      ? [{ label: "View Contacts", icon: <Users className="w-4 h-4" />, run: () => navigate("/sales/contacts", { state: { clientName: client.name } }) }]
+      : []),
+    ...(hasSalesPermission("clients", "edit")
+      ? [{ label: "Edit Client", icon: <Edit3 className="w-4 h-4" />, run: () => handleEdit(client) }]
+      : []),
+    ...(hasSalesPermission("clients", "delete")
+      ? [{ label: "Delete Client", icon: <Trash2 className="w-4 h-4" />, run: () => handleDelete(client), danger: true, disabled: deletingId === client._id }]
+      : []),
+  ];
 
   return (
-    <div className="font-sans text-slate-900 w-full animate-in fade-in duration-700">
-      <div className="w-full space-y-4">
-        {/* Sticky Header */}
-        <div className="sticky top-0 z-30 bg-[#f1f5f9]/95 backdrop-blur-md pb-1">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
-            <div className="space-y-1.5">
-              <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
-                Client List
-              </h1>
-              <p className="text-slate-500 text-sm font-medium tracking-wide flex items-center gap-3">
-                Manage and monitor your corporate partnerships and client directory
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
-                  {sortedAndFilteredClients.length} CLIENTS
-                </span>
-              </p>
-            </div>
+    <div className="h-[calc(100vh-48px)] min-h-0 flex flex-col gap-2.5 text-slate-900">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Client List</h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            {loading ? "Loading…" : `${clients.length} ${clients.length === 1 ? "client" : "clients"} in your directory`}
+          </p>
+        </div>
+        {hasSalesPermission("clients", "add") && (
+          <button
+            type="button"
+            onClick={handleAdd}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Add Client
+          </button>
+        )}
+      </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative group w-full md:w-64">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-500 transition-colors" />
-                <input
-                  type="text"
-                  placeholder="Search clients..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50/50 hover:bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all focus:bg-white"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
+      {errorMessage && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
 
-              <div className="flex items-center gap-3 w-full md:w-auto">
+      <div className="flex-1 min-h-0 flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Filter by status">
+              {[["All", clients.length], ...statusCounts].map(([status, count]) => (
                 <button
+                  key={status}
                   type="button"
-                  onClick={() => {
-                    setTempVisibleColumns(visibleColumns);
-                    setIsSettingsModalOpen(true);
-                  }}
-                  className="p-2.5 bg-white border border-slate-200 rounded-2xl text-slate-600 hover:bg-slate-50 transition-all flex items-center justify-center shadow-xs cursor-pointer"
-                  title="Choose Columns"
+                  aria-pressed={activeStatus === status}
+                  onClick={() => setStatusFilter(status)}
+                  className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                    activeStatus === status ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
+                  }`}
                 >
-                  <Settings className="w-5 h-5" />
+                  {status}
+                  <span className="ml-1.5 tabular-nums font-medium text-slate-400">{count}</span>
                 </button>
-
-                {hasSalesPermission("clients", "add") && (
-                  <>
-                    <div className="w-px h-6 bg-slate-200 hidden md:block mx-1"></div>
-                    <button
-                      type="button"
-                      onClick={handleAdd}
-                      className="flex flex-1 md:flex-none items-center justify-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95 cursor-pointer"
-                    >
-                      <UserPlus className="w-4 h-4" />
-                      Add Client
-                    </button>
-                  </>
-                )}
-              </div>
+              ))}
             </div>
+
+            {sel.count > 0 && (
+              <EmailBar sel={sel} rows={sortedAndFilteredClients} getEmail={(r) => r.email} />
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <div className="relative flex-1 md:w-72">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                aria-label="Search clients"
+                placeholder="Search name, email, phone, city…"
+                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setTempVisibleColumns(visibleColumns);
+                setIsSettingsModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              Columns
+            </button>
           </div>
         </div>
 
-        {errorMessage && (
-          <div className="flex items-start gap-3 rounded-[2rem] border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-700 shadow-sm">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        <EmailBar
-          sel={sel}
-          rows={sortedAndFilteredClients}
-          getEmail={(r) => r.email}
-          allCount={sortedAndFilteredClients.length}
-        />
-
-        <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative">
-          <div className="overflow-auto max-h-[calc(100vh-225px)] custom-scrollbarThin">
-            <table className="w-full text-left text-sm border-collapse min-w-[1400px] table-fixed">
-              <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
-                <tr className="bg-slate-50 border-b border-slate-100">
-                  <SelectAllTh sel={sel} />
-                  {orderedVisibleColumns.map((id) => renderSortableHeader(id, COLUMN_LABELS[id] || id))}
-                  <th className="px-4 py-3 font-semibold text-slate-500 text-xs uppercase tracking-wider text-center border-l border-slate-100">Action</th>
+        <div className="flex-1 min-h-0 overflow-auto client-table-scroll">
+          <table className="w-full table-fixed border-collapse text-left text-sm" style={{ minWidth: tableWidth }}>
+            <thead className="sticky top-0 z-20">
+              <tr className="bg-slate-50 shadow-[inset_0_-1px_0_#e2e8f0]">
+                <SelectAllTh sel={sel} />
+                {orderedVisibleColumns.map((id) => renderSortableHeader(id, COLUMN_LABELS[id] || id))}
+                <th style={{ width: 72 }} className="sticky right-0 bg-slate-50 px-3 py-2.5 text-center text-[13px] font-semibold text-slate-600 shadow-[inset_1px_-1px_0_#e2e8f0]">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading && (
+                <tr>
+                  <td colSpan={orderedVisibleColumns.length + 2} className="px-8 py-16">
+                    <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+                      <LoaderCircle className="w-5 h-5 animate-spin text-indigo-600" />
+                      Loading clients…
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100/80">
-                {loading && (
-                  <tr>
-                    <td colSpan={orderedVisibleColumns.length + 2} className="px-8 py-16 text-center">
-                      <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
-                        <LoaderCircle className="w-10 h-10 animate-spin text-indigo-500" />
-                        <p className="font-medium text-slate-500">Loading clients...</p>
-                      </div>
-                    </td>
-                  </tr>
-                )}
+              )}
 
-                {!loading && sortedAndFilteredClients.length === 0 && (
-                  <tr>
-                    <td colSpan={orderedVisibleColumns.length + 2} className="px-8 py-16 text-center">
-                      <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
-                        <Search className="w-12 h-12 text-slate-200" />
-                        <p className="font-medium text-slate-500">No clients found matching your search.</p>
-                      </div>
-                    </td>
-                  </tr>
-                )}
+              {!loading && sortedAndFilteredClients.length === 0 && (
+                <tr>
+                  <td colSpan={orderedVisibleColumns.length + 2} className="px-8 py-16">
+                    <p className="text-sm font-semibold text-slate-700">
+                      {isFiltered ? "No clients match these filters." : "No clients yet."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isFiltered && hasSalesPermission("clients", "add")) return handleAdd();
+                        setSearchQuery("");
+                        setStatusFilter("All");
+                      }}
+                      className="mt-2 text-sm font-semibold text-indigo-700 hover:underline cursor-pointer"
+                    >
+                      {isFiltered ? "Clear search and filter" : "Add your first client"}
+                    </button>
+                  </td>
+                </tr>
+              )}
 
-                {!loading && sortedAndFilteredClients.map((client) => (
-                  <tr key={client._id} className="group hover:bg-slate-50/50 transition-colors">
+              {!loading && sortedAndFilteredClients.map((client) => {
+                const rowTone = sel.isSelected(client._id) ? "bg-indigo-50" : "bg-white group-hover:bg-slate-50";
+                return (
+                  <tr key={client._id} className={`group ${sel.isSelected(client._id) ? "bg-indigo-50" : "hover:bg-slate-50"}`}>
                     <SelectTd sel={sel} id={client._id} />
-                    {orderedVisibleColumns.map((id) => renderClientCell(client, id))}
-
-                    <td className="px-4 py-3 text-center bg-white group-hover:bg-slate-50 transition-colors border-l border-slate-100">
-                      <div className="relative flex justify-center" onClick={(e) => e.stopPropagation()}>
+                    {orderedVisibleColumns.map((id) => (
+                      <td key={id} className="truncate px-4 py-2.5 text-slate-700">
+                        {renderCell(client, id)}
+                      </td>
+                    ))}
+                    <td className={`sticky right-0 px-3 py-1.5 text-center shadow-[inset_1px_0_0_#f1f5f9] ${rowTone}`}>
+                      <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
                           onClick={(e) => toggleActionMenu(e, client._id)}
-                          className={`p-2 rounded-xl transition-all cursor-pointer ${openActionId === client._id
-                            ? "bg-indigo-50 text-indigo-600 shadow-inner"
-                            : "hover:bg-slate-100 text-slate-400 hover:text-slate-600"
-                            }`}
+                          aria-label={`Actions for ${client.name}`}
+                          aria-expanded={openActionId === client._id}
+                          className={`rounded-lg p-1.5 cursor-pointer ${openActionId === client._id ? "bg-indigo-100 text-indigo-700" : "text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"}`}
                         >
-                          <MoreVertical className="w-5 h-5" />
+                          <MoreVertical className="w-4 h-4" />
                         </button>
 
                         {openActionId === client._id && menuPos && createPortal(
                           <div
                             onClick={(e) => e.stopPropagation()}
                             style={{ position: "fixed", right: menuPos.right, top: menuPos.top, bottom: menuPos.bottom }}
-                            className={`w-48 bg-white rounded-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] border border-slate-100 py-2 z-[1000] animate-in fade-in zoom-in-95 duration-200 ${menuPos.openUp ? "slide-in-from-bottom-2" : "slide-in-from-top-2"}`}
+                            className="z-[1000] w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in zoom-in-95 duration-150"
                           >
-                            <div className="px-4 py-1.5 mb-1 border-b border-slate-50">
-                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Actions</p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenActionId(null);
-                                navigate(`/sales/clients/view/${client._id}`, { state: { client } });
-                              }}
-                              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition-all group cursor-pointer"
-                            >
-                              <div className="w-8 h-8 rounded-lg bg-slate-50 group-hover:bg-white flex items-center justify-center transition-colors">
-                                <Eye className="w-4 h-4" />
-                              </div>
-                              View Details
-                            </button>
-                            {hasSalesPermission("contacts", "view") && (
+                            {actions(client).map(({ label, icon, run, danger, disabled }) => (
                               <button
+                                key={label}
                                 type="button"
+                                disabled={disabled}
                                 onClick={() => {
                                   setOpenActionId(null);
-                                  navigate("/sales/contacts", { state: { clientName: client.name } });
+                                  run();
                                 }}
-                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition-all group cursor-pointer"
+                                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-40 cursor-pointer ${
+                                  danger ? "mt-1 text-rose-600 hover:bg-rose-50" : "text-slate-700 hover:bg-slate-100"
+                                }`}
                               >
-                                <div className="w-8 h-8 rounded-lg bg-slate-50 group-hover:bg-white flex items-center justify-center transition-colors">
-                                  <Users className="w-4 h-4" />
-                                </div>
-                                View Contacts
+                                {icon}
+                                {label}
                               </button>
-                            )}
-                            {hasSalesPermission("clients", "edit") && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenActionId(null);
-                                  handleEdit(client);
-                                }}
-                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition-all group cursor-pointer"
-                              >
-                                <div className="w-8 h-8 rounded-lg bg-slate-50 group-hover:bg-white flex items-center justify-center transition-colors">
-                                  <Edit3 className="w-4 h-4" />
-                                </div>
-                                Edit Client
-                              </button>
-                            )}
-                            {hasSalesPermission("clients", "delete") && (
-                              <>
-                                <div className="my-1 border-t border-slate-50" />
-                                <button
-                                  type="button"
-                                  disabled={deletingId === client._id}
-                                  onClick={() => {
-                                    setOpenActionId(null);
-                                    handleDelete(client);
-                                  }}
-                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-all group disabled:opacity-40 cursor-pointer"
-                                >
-                                  <div className="w-8 h-8 rounded-lg bg-rose-50/60 group-hover:bg-white flex items-center justify-center transition-colors">
-                                    <Trash2 className="w-4 h-4" />
-                                  </div>
-                                  Delete Client
-                                </button>
-                              </>
-                            )}
+                            ))}
                           </div>,
                           document.body
                         )}
                       </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
+
+        <p className="border-t border-slate-200 px-4 py-2 text-[13px] text-slate-500">
+          Showing <span className="font-semibold text-slate-800 tabular-nums">{sortedAndFilteredClients.length}</span> of{" "}
+          <span className="font-semibold text-slate-800 tabular-nums">{clients.length}</span> clients
+        </p>
       </div>
 
       {isSettingsModalOpen && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300" onClick={() => setIsSettingsModalOpen(false)} />
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setIsSettingsModalOpen(false)} />
 
-          <div className="relative bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden border border-slate-100">
-            <div className="bg-slate-900 px-6 py-4 flex items-center justify-between">
-              <h2 className="text-white text-lg font-semibold tracking-tight">Choose Columns</h2>
-              <button type="button" onClick={() => setIsSettingsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors cursor-pointer">
+          <div role="dialog" aria-modal="true" aria-label="Choose columns" className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <h2 className="text-base font-bold">Choose columns</h2>
+              <button
+                type="button"
+                onClick={() => setIsSettingsModalOpen(false)}
+                aria-label="Close"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-2 max-h-[60vh] overflow-y-auto custom-scrollbar">
-              <div className="space-y-0.5">
-                {allColumns.map((col) => (
-                  <label key={col.id} className="flex items-center gap-3 px-6 py-3 hover:bg-slate-50 cursor-pointer transition-colors group">
-                    <div className="relative flex items-center">
-                      <input
-                        type="checkbox"
-                        className="peer h-5 w-5 appearance-none rounded border-2 border-slate-200 checked:bg-indigo-600 checked:border-indigo-600 transition-all cursor-pointer"
-                        checked={tempVisibleColumns.includes(col.id)}
-                        onChange={() => toggleColumnSelection(col.id)}
-                      />
-                      <svg className="absolute h-3.5 w-3.5 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none left-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="4">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                    </div>
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-slate-900">{col.label}</span>
-                  </label>
-                ))}
-              </div>
+            <div className="grid max-h-[60vh] grid-cols-2 gap-x-2 overflow-y-auto p-3">
+              {allColumns.map((col) => (
+                <label key={col.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 accent-indigo-600"
+                    checked={tempVisibleColumns.includes(col.id)}
+                    onChange={() => toggleColumnSelection(col.id)}
+                  />
+                  {col.label}
+                </label>
+              ))}
             </div>
 
-            <div className="p-6 pt-2 border-t border-slate-100 flex justify-end">
+            <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3.5">
+              <button
+                type="button"
+                onClick={() => setIsSettingsModalOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 onClick={applyColumnSettings}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold text-sm transition-all active:scale-95 shadow-lg shadow-indigo-500/10 cursor-pointer"
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
               >
-                Apply
+                Apply columns
               </button>
             </div>
           </div>
@@ -710,10 +696,8 @@ export default function ClientList() {
       )}
 
       <style>{`
-        .custom-scrollbarThin::-webkit-scrollbar { width: 6px; height: 4px; }
-        .custom-scrollbarThin::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 10px; }
-        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .client-table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+        .client-table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
       `}</style>
     </div>
   );

@@ -48,6 +48,8 @@ const formatClient = (client) => ({
   membershipCode: client.membershipCode,
   name: client.name,
   website: client.website,
+  portal: client.portal || "",
+  portalPassword: client.portalPassword || "",
   email: client.email,
   phone: client.phone,
   address: client.address,

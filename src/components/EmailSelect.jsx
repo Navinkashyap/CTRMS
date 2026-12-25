@@ -84,7 +84,10 @@ export const EmailBar = ({ sel, rows, getEmail, allCount }) => {
   };
 
   const totalCount = allCount ?? emailsFor(rows).length;
-  const label = sel.count > 0 ? `Copy ${sel.count} selected email${sel.count > 1 ? "s" : ""}` : `Copy all emails (${totalCount})`;
+  const label =
+    sel.allSelected || sel.count === 0
+      ? `Copy all emails (${totalCount})`
+      : `Copy ${sel.count} selected email${sel.count > 1 ? "s" : ""}`;
 
   return (
     <div className="flex flex-wrap items-center gap-3 px-1">

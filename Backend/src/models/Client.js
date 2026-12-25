@@ -32,6 +32,16 @@ const clientSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    portal: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    portalPassword: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     email: {
       type: String,
       trim: true,
