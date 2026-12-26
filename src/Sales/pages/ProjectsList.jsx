@@ -277,17 +277,14 @@ export default function ProjectsList() {
       <div className="w-full space-y-4">
         {/* Sticky Header */}
         <div className="sticky top-0 z-30 bg-[#f1f5f9]/95 backdrop-blur-md pb-1">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
-            <div className="space-y-1.5">
-              <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white py-3 px-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
                 Projects List
               </h1>
-              <p className="text-slate-500 text-sm font-medium tracking-wide flex items-center gap-3">
-                Manage ongoing projects and monitor progress
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
-                  {filteredProjects.length} PROJECTS
-                </span>
-              </p>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
+                {filteredProjects.length} PROJECTS
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -321,10 +318,12 @@ export default function ProjectsList() {
                     <button
                       type="button"
                       onClick={handleAdd}
-                      className="flex flex-1 md:flex-none items-center justify-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95 cursor-pointer"
+                      aria-label="Add Project"
+                      title="Add Project"
+                      className="flex items-center justify-center gap-2 px-3 sm:px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95 cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
-                      Add Project
+                      <span className="hidden sm:inline">Add Project</span>
                     </button>
                   </>
                 )}

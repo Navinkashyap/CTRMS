@@ -126,14 +126,14 @@ export default function RoleAction() {
     }, [actions, searchQuery, sortConfig]);
 
     return (
-        <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
-            <div className="max-w-[1400px] mx-auto space-y-4">
+        <div className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] px-4 sm:px-8 pt-2 pb-10 animate-in fade-in duration-700">
+            <div className="max-w-[1400px] mx-auto space-y-3">
 
                 {/* Modern Header Section (Sticky / Non-scrollable) */}
-                <div className="sticky top-0 z-30 bg-[#fafbfc]/95 backdrop-blur-md py-2.5">
+                <div className="sticky top-0 z-30 bg-[#fafbfc]/95 backdrop-blur-md pt-1 pb-1.5">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
                         <div className="space-y-1.5">
-                            <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
+                            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
                                 Role Action Permission
                             </h1>
                             <p className="text-slate-500 text-sm font-medium tracking-wide flex items-center gap-3">
@@ -170,7 +170,7 @@ export default function RoleAction() {
                                 <tr className="bg-slate-50 border-b border-slate-100">
                                     <th
                                         onClick={() => requestSort('name')}
-                                        className="px-8 py-6 font-black text-slate-600 uppercase tracking-[0.2em] text-[10px] bg-slate-50 sticky left-0 z-30 w-[280px] cursor-pointer select-none group/th hover:text-blue-600 transition-colors"
+                                        className="px-4 sm:px-8 py-4 sm:py-6 font-black text-slate-600 uppercase tracking-[0.2em] text-[10px] bg-slate-50 md:sticky md:left-0 z-30 min-w-[180px] md:w-[280px] cursor-pointer select-none group/th hover:text-blue-600 transition-colors"
                                         title="Sort by Action"
                                     >
                                         <div className="inline-flex items-center gap-1.5">
@@ -207,7 +207,7 @@ export default function RoleAction() {
                                 )}
                                 {!isLoading && filteredActions.map((action, idx) => (
                                     <tr key={action.name} className="group hover:bg-blue-50/30 transition-all duration-200">
-                                        <td className="px-8 py-5 sticky left-0 z-10 bg-white/90 backdrop-blur-sm group-hover:bg-blue-50/50 transition-colors border-r border-slate-50 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.02)]">
+                                        <td className="px-4 sm:px-8 py-4 sm:py-5 md:sticky md:left-0 z-10 bg-white/90 backdrop-blur-sm group-hover:bg-blue-50/50 transition-colors border-r border-slate-50 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.02)]">
                                             <div className="flex items-center gap-3">
                                                 <div className="p-2 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-inner">
                                                     {action.icon}

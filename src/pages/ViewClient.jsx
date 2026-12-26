@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Mail,
+  Pencil,
   Phone,
   FileText,
   LoaderCircle,
   AlertCircle,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { getClient as fetchClientById } from '../lib/clientApi';
 import { getContacts } from '../lib/contactApi';
@@ -26,6 +29,7 @@ export default function ViewClient() {
   const [loading, setLoading] = useState(!client);
   const [error, setError] = useState(null);
   const [contacts, setContacts] = useState([]);
+  const [showPortalPassword, setShowPortalPassword] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -116,7 +120,7 @@ export default function ViewClient() {
   }
 
   return (
-    <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-6 animate-in fade-in duration-500">
+    <div className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] px-4 sm:px-6 pt-3 pb-10 animate-in fade-in duration-500">
       <div className="max-w-[1400px] mx-auto">
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Card Header */}
@@ -132,9 +136,12 @@ export default function ViewClient() {
             <button
               type="button"
               onClick={() => navigate('/clients/add-client', { state: { client } })}
-              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 self-start sm:self-auto cursor-pointer"
+              aria-label="Edit Profile"
+              title="Edit Profile"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 self-start sm:self-auto cursor-pointer"
             >
-              Edit Profile
+              <Pencil className="w-4 h-4" />
+              <span className="hidden sm:inline">Edit Profile</span>
             </button>
           </div>
 
@@ -178,22 +185,24 @@ export default function ViewClient() {
                   Contact Information
                 </h3>
                 <div className="space-y-3">
-                  <Field label="Email Address">{client.email}</Field>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                    <Field label="Email Address">{client.email}</Field>
+                    <Field label="Website">
+                      {client.website ? (
+                        <a
+                          href={client.website}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-indigo-600 hover:underline"
+                        >
+                          {client.website}
+                        </a>
+                      ) : (
+                        '-'
+                      )}
+                    </Field>
+                  </div>
                   {client.phone && <Field label="Phone Number">{client.phone}</Field>}
-                  <Field label="Website">
-                    {client.website ? (
-                      <a
-                        href={client.website}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-indigo-600 hover:underline"
-                      >
-                        {client.website}
-                      </a>
-                    ) : (
-                      '-'
-                    )}
-                  </Field>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
                     <Field label="Portal">
                       {client.portal && /^https?:\/\//i.test(client.portal) ? (
@@ -209,7 +218,28 @@ export default function ViewClient() {
                         client.portal || '-'
                       )}
                     </Field>
-                    <Field label="Portal Password">{client.portalPassword}</Field>
+                    <Field label="Portal Password">
+                      {client.portalPassword ? (
+                        <div className="inline-flex items-center gap-2">
+                          <span>
+                            {showPortalPassword
+                              ? client.portalPassword
+                              : '•'.repeat(Math.min(Math.max(client.portalPassword.length, 6), 12))}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowPortalPassword((prev) => !prev)}
+                            aria-label={showPortalPassword ? 'Hide portal password' : 'Show portal password'}
+                            title={showPortalPassword ? 'Hide password' : 'Show password'}
+                            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                          >
+                            {showPortalPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      ) : (
+                        '-'
+                      )}
+                    </Field>
                   </div>
                 </div>
               </div>
@@ -240,7 +270,7 @@ export default function ViewClient() {
                   Financial Information
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Field label="Preferred Currency">{client.currency}</Field>
+                  <Field label="Preferred Currency">{client.currency || 'USD'}</Field>
                   <Field label="GSTIN" className="sm:border-l sm:border-slate-200/80 sm:pl-4">
                     {client.gstIn}
                   </Field>
@@ -253,7 +283,9 @@ export default function ViewClient() {
                     ))}
                   </Field>
                   <Field label="Billing Note" className="sm:col-span-3">
-                    {client.billingNotes && <span className="whitespace-pre-wrap">{client.billingNotes}</span>}
+                    <div className="min-h-[5.5rem] whitespace-pre-wrap">
+                      {client.billingNotes || '-'}
+                    </div>
                   </Field>
                 </div>
               </div>
@@ -275,12 +307,21 @@ export default function ViewClient() {
 
               {/* Contacts */}
               <div>
-                <h3 className="text-sm font-bold text-slate-900 mb-2 flex items-center gap-2">
-                  Contacts
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate('/contacts', {
+                      state: { clientId: client._id, clientName: client.name },
+                    })
+                  }
+                  title={`View all contacts for ${client.name}`}
+                  className="text-sm font-bold text-slate-900 hover:text-indigo-600 mb-2 flex items-center gap-2 transition-colors cursor-pointer group"
+                >
+                  <span className="group-hover:underline">Contacts</span>
                   <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold">
                     {contacts.length}
                   </span>
-                </h3>
+                </button>
                 {contacts.length > 0 ? (
                   <div className="space-y-2">
                     {contacts.map((c) => (

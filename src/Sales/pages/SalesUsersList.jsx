@@ -193,9 +193,14 @@ export default function SalesUsersList() {
         <div className="sticky top-0 z-30 bg-[#f1f5f9]/95 backdrop-blur-md pb-1">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
             <div className="space-y-1.5">
-              <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
-                Sales Managers
-              </h1>
+              <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
+                  Sales Managers
+                </h1>
+                {sel.count > 0 && (
+                  <EmailBar sel={sel} rows={filteredUsers} getEmail={(r) => r.email} />
+                )}
+              </div>
               <p className="text-slate-500 text-sm font-medium tracking-wide flex items-center gap-3">
                 Create and manage Sales Manager accounts and their permissions
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
@@ -219,10 +224,12 @@ export default function SalesUsersList() {
               <button
                 type="button"
                 onClick={() => navigate("/sales/users/add")}
-                className="group relative flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95 cursor-pointer"
+                aria-label="Add Sales Manager"
+                title="Add Sales Manager"
+                className="group relative flex items-center gap-2 px-3 sm:px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95 cursor-pointer"
               >
                 <UserPlus className="relative w-4 h-4" />
-                <span className="relative">Add Sales Manager</span>
+                <span className="hidden sm:inline relative">Add Sales Manager</span>
               </button>
             </div>
           </div>
@@ -240,8 +247,6 @@ export default function SalesUsersList() {
             <span>{errorMessage}</span>
           </div>
         )}
-
-        <EmailBar sel={sel} rows={filteredUsers} getEmail={(r) => r.email} />
 
         {/* Table Card */}
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative text-left">

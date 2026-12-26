@@ -129,7 +129,7 @@ export default function AddProjectManager() {
 
   return (
     <div className="font-sans text-slate-900 pb-6 animate-in fade-in duration-700 bg-[#fafbfc] min-h-screen">
-      <div className="max-w-[1200px] mx-auto space-y-4 p-4 sm:p-6">
+      <div className="max-w-[1200px] mx-auto space-y-4 px-4 sm:px-6 pt-3 pb-6">
 
         {/* Header */}
         <div className="flex items-center justify-between bg-white/60 backdrop-blur-md py-3.5 px-5 sm:px-6 rounded-2xl border border-white/80 shadow-xs">

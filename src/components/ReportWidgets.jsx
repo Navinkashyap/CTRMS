@@ -20,7 +20,7 @@ export const Summary = ({ children }) => (
 );
 
 export const Cards = ({ items }) => (
-  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
     {items.map(({ label, value, hint, icon, tone = 'slate' }) => {
       const Icon = icon;
       return (
@@ -64,10 +64,12 @@ const Panel = ({ title, caption, count, columns, rows, actions, children }) => (
         type="button"
         onClick={() => downloadCsv(title, toCsv(columns.map((c) => c.label), rows.map((r) => columns.map((c) => c.csv(r)))))}
         disabled={!rows.length}
+        aria-label={`Export ${title}`}
         title={`Download "${title}" as a CSV file`}
-        className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40"
+        className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 cursor-pointer"
       >
-        <Download size={14} /> Export
+        <Download size={14} />
+        <span className="hidden sm:inline">Export</span>
       </button>
     </div>
     {children}
@@ -92,7 +94,7 @@ export function ReportTable({ title, caption, columns, rows, searchable }) {
         placeholder="Search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="w-52 h-8 pl-8 pr-3 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+        className="w-full sm:w-52 h-8 pl-8 pr-3 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
       />
     </div>
   );
@@ -191,7 +193,7 @@ export function BarList({ title, caption, rows, columns, note, onSelect, limit =
 export function StageFlow({ title, caption, stages, columns, rows }) {
   return (
     <Panel title={title} caption={caption} columns={columns} rows={rows}>
-      <ol className="m-0 p-4 list-none grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      <ol className="m-0 p-4 list-none grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {stages.map((s, i) => (
           <li key={s.label} className={`relative rounded-lg border p-3 ${s.count ? 'border-indigo-200 bg-indigo-50/60' : 'border-slate-200 bg-white'}`}>
             <p className="m-0 text-[11px] font-semibold text-slate-400">STEP {i + 1}</p>
@@ -319,7 +321,7 @@ export function InactiveClients({ entry, days, setDays, fullPage }) {
             placeholder="Search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-52 h-8 pl-8 pr-3 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="w-full sm:w-52 h-8 pl-8 pr-3 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
           />
         </div>
       }
@@ -357,7 +359,7 @@ export function InactiveClients({ entry, days, setDays, fullPage }) {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 border-b border-slate-200 text-center">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-slate-50 border-b border-slate-200 text-center">
         {[
           [active ? `Active in last ${days} Days` : `Inactive Since ${days} Days`, rows.length],
           ['% of Total Clients', `${share.toFixed(2)} %`],

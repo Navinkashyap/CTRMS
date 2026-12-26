@@ -27,7 +27,7 @@ const QUICK_ACTIONS_GRID_COLS = {
   1: "grid-cols-1",
   2: "grid-cols-1 sm:grid-cols-2",
   3: "grid-cols-1 sm:grid-cols-3",
-  4: "grid-cols-2 lg:grid-cols-4",
+  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
 };
 
 const Sparkline = ({ color, data }) => (
@@ -180,7 +180,7 @@ export default function SalesDashboard() {
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-4xl font-black tracking-tight text-slate-900 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 bg-clip-text text-transparent italic pr-2">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-900 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 bg-clip-text text-transparent italic pr-2">
             Welcome back, {user?.name || user?.email || "Sales Manager"}
           </h1>
           <p className="text-slate-500 font-medium flex items-center gap-2 text-sm">
@@ -193,10 +193,12 @@ export default function SalesDashboard() {
           <button
             type="button"
             onClick={() => navigate("/sales/projects/create")}
-            className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 hover:-translate-y-0.5 transition-all shadow-xl shadow-indigo-200 active:scale-95 self-start md:self-auto cursor-pointer"
+            aria-label="New Project"
+            title="New Project"
+            className="flex items-center gap-2 px-3.5 sm:px-6 py-2.5 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 hover:-translate-y-0.5 transition-all shadow-xl shadow-indigo-200 active:scale-95 self-start md:self-auto cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            New Project
+            <span className="hidden sm:inline">New Project</span>
           </button>
         )}
       </div>

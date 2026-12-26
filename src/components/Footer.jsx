@@ -2,16 +2,7 @@ import React from "react";
 
 const Footer = () => {
   return (
-    <footer
-      style={{
-        background: "#fff",
-        borderTop: "1px solid #e5e7eb",
-        textAlign: "center",
-        padding: "12px 20px",
-        fontSize: 12,
-        color: "#6b7280",
-      }}
-    >
+    <footer className="bg-white border-t border-slate-200 text-center px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs text-slate-500 shrink-0">
       Copyright &copy; 2026 PerfectTrans. All rights reserved.
     </footer>
   );

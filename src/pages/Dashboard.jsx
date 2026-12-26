@@ -177,12 +177,12 @@ const Dashboard = () => {
 
   return (
     <div className="font-sans text-slate-900 pb-10 min-h-screen bg-transparent">
-      <div className="max-w-[1600px] mx-auto space-y-4 md:space-y-8 animate-in fade-in duration-1000 p-4 md:p-8">
+      <div className="max-w-[1600px] mx-auto space-y-4 md:space-y-8 animate-in fade-in duration-1000 px-4 md:px-8 pt-3 pb-8">
 
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="text-4xl font-black tracking-tight text-slate-900 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 bg-clip-text text-transparent italic">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-900 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 bg-clip-text text-transparent italic">
               System Overview
             </h1>
             <p className="text-slate-500 font-medium flex items-center gap-2">
@@ -222,10 +222,12 @@ const Dashboard = () => {
 
             <button
               onClick={handleExport}
-              className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 hover:translate-y-[-2px] transition-all shadow-xl shadow-indigo-200 active:scale-95"
+              aria-label="Export Data"
+              title="Export Data"
+              className="flex items-center gap-2 px-3.5 sm:px-6 py-2.5 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 hover:translate-y-[-2px] transition-all shadow-xl shadow-indigo-200 active:scale-95 cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              Export Data
+              <span className="hidden sm:inline">Export Data</span>
             </button>
           </div>
         </div>
@@ -395,7 +397,7 @@ const Dashboard = () => {
             </div>
 
             {/* Quick Actions Grid */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               {quickActions.map((action, i) => (
                 <button
                   key={i}

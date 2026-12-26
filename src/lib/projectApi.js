@@ -58,6 +58,17 @@ export const projectFileHref = (url) => {
   return `${apiBase.replace(/\/api\/?$/, '')}${url}`;
 };
 
+export const projectFileDownloadHref = (url, name) => {
+  if (!url) return '';
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+  if (/^https?:\/\//i.test(url) || url.startsWith('/uploads/')) {
+    const params = new URLSearchParams({ url, download: '1' });
+    if (name) params.set('name', name);
+    return `${apiBase}/files/view?${params.toString()}`;
+  }
+  return `${apiBase.replace(/\/api\/?$/, '')}${url}`;
+};
+
 export const deleteProject = async (id) => {
   const response = await api.delete(`/projects/${id}`);
   return response.data;

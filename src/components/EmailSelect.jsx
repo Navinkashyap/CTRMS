@@ -89,24 +89,32 @@ export const EmailBar = ({ sel, rows, getEmail, allCount }) => {
       ? `Copy all emails (${totalCount})`
       : `Copy ${sel.count} selected email${sel.count > 1 ? "s" : ""}`;
 
+  const displayCount = sel.allSelected ? totalCount : sel.count;
+
   return (
-    <div className="flex flex-wrap items-center gap-3 px-1">
+    <div className="flex flex-wrap items-center gap-2 sm:gap-3 px-1">
       <button
         type="button"
         onClick={copy}
         disabled={rows.length === 0}
-        className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-40 transition-colors shadow-sm"
+        aria-label={label}
+        title={label}
+        className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 text-sm font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-40 transition-colors shadow-sm cursor-pointer"
       >
         {message.startsWith("Copied") ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
-        {label}
+        <span className="sm:hidden text-xs tabular-nums">({displayCount})</span>
+        <span className="hidden sm:inline">{label}</span>
       </button>
       {sel.count > 0 && (
         <button
           type="button"
           onClick={sel.clear}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800"
+          aria-label="Clear selection"
+          title="Clear selection"
+          className="inline-flex items-center gap-1.5 p-2 sm:p-0 text-xs font-semibold text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 sm:hover:bg-transparent transition-colors cursor-pointer"
         >
-          <X size={13} /> Clear selection
+          <X size={14} />
+          <span className="hidden sm:inline">Clear selection</span>
         </button>
       )}
       {message && <span className="text-xs font-semibold text-emerald-600" role="status">{message}</span>}

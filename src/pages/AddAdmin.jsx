@@ -91,13 +91,13 @@ export default function AddAdmin() {
     };
 
     return (
-        <div className="font-sans text-slate-900 pb-10 animate-in fade-in duration-700">
+        <div className="font-sans text-slate-900 px-4 sm:px-8 pt-3 pb-10 animate-in fade-in duration-700">
             <div className="max-w-[1200px] mx-auto space-y-8">
 
                 {/* Modern Header */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="space-y-1">
-                        <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
+                        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
                             Administrator Management
                         </h1>
                         <p className="text-slate-500 font-medium tracking-wide flex items-center gap-2">

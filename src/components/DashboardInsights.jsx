@@ -73,7 +73,7 @@ export default function DashboardInsights() {
   return (
     <div className="space-y-6">
       {/* Project and invoice status */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
         <StatCard icon={Clock} label="In Progress" value={cards.inProgress.toLocaleString()} sub="Projects being worked on" gradient="from-blue-500 to-indigo-600" onClick={() => navigate("/projects")} />
         <StatCard icon={CheckCircle2} label="Completed Projects" value={cards.completed.toLocaleString()} sub="Delivered projects" gradient="from-emerald-500 to-teal-600" onClick={() => navigate("/projects")} />
         <StatCard icon={ClipboardCheck} label="PO Received" value={cards.poReceived.toLocaleString()} sub="Projects with a client PO" gradient="from-violet-500 to-purple-600" onClick={() => navigate("/projects")} />
@@ -82,7 +82,7 @@ export default function DashboardInsights() {
       </div>
 
       {/* Revenue per currency */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {currencies.map((c) => (
           <StatCard
             key={c}

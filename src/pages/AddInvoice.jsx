@@ -362,7 +362,7 @@ export default function AddInvoice() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900 pb-20">
-      <div className="max-w-[1100px] mx-auto p-4 md:p-6 space-y-6">
+      <div className="max-w-[1100px] mx-auto px-4 md:px-6 pt-3 pb-6 space-y-6">
 
         {/* Back + Title */}
         <div className="flex items-center gap-4">

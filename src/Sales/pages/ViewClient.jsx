@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
+  ArrowLeft,
   ChevronDown,
+  Eye,
+  EyeOff,
   Mail,
+  Pencil,
   Phone,
   FileText,
   LoaderCircle,
@@ -38,6 +42,7 @@ export default function ViewClient() {
   const [contacts, setContacts] = useState([]);
   const [projects, setProjects] = useState([]);
   const [isNoteOpen, setIsNoteOpen] = useState(true);
+  const [showPortalPassword, setShowPortalPassword] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -171,17 +176,23 @@ export default function ViewClient() {
               <button
                 type="button"
                 onClick={() => navigate("/sales/clients")}
-                className="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                aria-label="Back to Client List"
+                title="Back"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all cursor-pointer"
               >
-                Back
+                <ArrowLeft className="w-4 h-4" />
+                <span className="hidden sm:inline">Back</span>
               </button>
               {hasSalesPermission("clients", "edit") && (
                 <button
                   type="button"
                   onClick={() => navigate(`/sales/clients/edit/${client._id}`, { state: { client } })}
-                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 cursor-pointer"
+                  aria-label="Edit Profile"
+                  title="Edit Profile"
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 cursor-pointer"
                 >
-                  Edit Profile
+                  <Pencil className="w-4 h-4" />
+                  <span className="hidden sm:inline">Edit Profile</span>
                 </button>
               )}
             </div>
@@ -227,22 +238,62 @@ export default function ViewClient() {
                   Contact Information
                 </h3>
                 <div className="space-y-3">
-                  <Field label="Email Address">{client.email}</Field>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                    <Field label="Email Address">{client.email}</Field>
+                    <Field label="Website">
+                      {client.website ? (
+                        <a
+                          href={client.website}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-indigo-600 hover:underline"
+                        >
+                          {client.website}
+                        </a>
+                      ) : (
+                        "-"
+                      )}
+                    </Field>
+                  </div>
                   {client.phone && <Field label="Phone Number">{client.phone}</Field>}
-                  <Field label="Website">
-                    {client.website ? (
-                      <a
-                        href={client.website}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-indigo-600 hover:underline"
-                      >
-                        {client.website}
-                      </a>
-                    ) : (
-                      "-"
-                    )}
-                  </Field>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                    <Field label="Portal">
+                      {client.portal && /^https?:\/\//i.test(client.portal) ? (
+                        <a
+                          href={client.portal}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-indigo-600 hover:underline"
+                        >
+                          {client.portal}
+                        </a>
+                      ) : (
+                        client.portal || "-"
+                      )}
+                    </Field>
+                    <Field label="Portal Password">
+                      {client.portalPassword ? (
+                        <div className="inline-flex items-center gap-2">
+                          <span>
+                            {showPortalPassword
+                              ? client.portalPassword
+                              : "•".repeat(Math.min(Math.max(client.portalPassword.length, 6), 12))}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowPortalPassword((prev) => !prev)}
+                            aria-label={showPortalPassword ? "Hide portal password" : "Show portal password"}
+                            title={showPortalPassword ? "Hide password" : "Show password"}
+                            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                          >
+                            {showPortalPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      ) : (
+                        "-"
+                      )}
+                    </Field>
+                  </div>
                 </div>
               </div>
 
@@ -272,7 +323,7 @@ export default function ViewClient() {
                   Financial Information
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Field label="Preferred Currency">{client.currency}</Field>
+                  <Field label="Preferred Currency">{client.currency || "USD"}</Field>
                   <Field label="GSTIN" className="sm:border-l sm:border-slate-200/80 sm:pl-4">
                     {client.gstIn}
                   </Field>
@@ -285,7 +336,9 @@ export default function ViewClient() {
                     ))}
                   </Field>
                   <Field label="Billing Note" className="sm:col-span-3">
-                    {client.billingNotes && <span className="whitespace-pre-wrap">{client.billingNotes}</span>}
+                    <div className="min-h-[5.5rem] whitespace-pre-wrap">
+                      {client.billingNotes || "-"}
+                    </div>
                   </Field>
                 </div>
               </div>
@@ -324,19 +377,31 @@ export default function ViewClient() {
               {hasSalesPermission("contacts", "view") && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      Contacts
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate("/sales/contacts", {
+                          state: { clientId: client._id, clientName: client.name },
+                        })
+                      }
+                      title={`View all contacts for ${client.name}`}
+                      className="text-sm font-bold text-slate-900 hover:text-indigo-600 flex items-center gap-2 transition-colors cursor-pointer group"
+                    >
+                      <span className="group-hover:underline">Contacts</span>
                       <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold">
                         {contacts.length}
                       </span>
-                    </h3>
+                    </button>
                     {hasSalesPermission("contacts", "add") && (
                       <button
                         type="button"
                         onClick={() => navigate(`/sales/contacts/add?clientId=${client._id}`)}
+                        aria-label="Add Contact"
+                        title="Add Contact"
                         className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
                       >
-                        <Plus className="w-3.5 h-3.5" /> Add Contact
+                        <Plus className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Add Contact</span>
                       </button>
                     )}
                   </div>
@@ -435,9 +500,12 @@ export default function ViewClient() {
                       <button
                         type="button"
                         onClick={() => navigate(`/sales/projects/create?clientId=${client._id}`)}
+                        aria-label="Create Project"
+                        title="Create Project"
                         className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
                       >
-                        <Plus className="w-3.5 h-3.5" /> Create Project
+                        <Plus className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Create Project</span>
                       </button>
                     )}
                   </div>

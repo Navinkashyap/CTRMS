@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LoaderCircle, AlertCircle } from 'lucide-react';
+import { LoaderCircle, AlertCircle, Pencil } from 'lucide-react';
 import { getContact } from '../lib/contactApi';
 import { getClients } from '../lib/clientApi';
 
 const InlineField = ({ label, value }) => (
-  <div className="flex items-baseline gap-4 px-6 py-4">
-    <span className="w-32 sm:w-40 shrink-0 text-sm font-medium text-slate-500">{label}</span>
+  <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 px-4 sm:px-6 py-3.5 sm:py-4">
+    <span className="w-full sm:w-40 shrink-0 text-xs sm:text-sm font-medium text-slate-500">{label}</span>
     <span className="text-sm font-semibold text-slate-900 break-words min-w-0 flex-1">{value || '-'}</span>
   </div>
 );
@@ -121,7 +121,7 @@ export default function ViewContact() {
   const remarks = contact.remark || contact.remarks || contact.notes || contact.note || '';
 
   return (
-    <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-6 animate-in fade-in duration-500">
+    <div className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] px-4 sm:px-6 pt-3 pb-10 animate-in fade-in duration-500">
       <div className="max-w-[1400px] mx-auto">
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Card Header */}
@@ -137,9 +137,12 @@ export default function ViewContact() {
             <button
               type="button"
               onClick={() => navigate('/contacts/add-contact', { state: { contact } })}
-              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 self-start sm:self-auto cursor-pointer"
+              aria-label="Edit Contact"
+              title="Edit Contact"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 self-start sm:self-auto cursor-pointer"
             >
-              Edit Contact
+              <Pencil className="w-4 h-4" />
+              <span className="hidden sm:inline">Edit Contact</span>
             </button>
           </div>
 
@@ -181,8 +184,8 @@ export default function ViewContact() {
               <StackedField label="ZIP Code" value={zip} />
             </div>
 
-            <div className="flex items-baseline gap-4 px-6 py-4">
-              <span className="w-32 sm:w-40 shrink-0 text-sm font-medium text-slate-500">Remarks / Notes</span>
+            <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 px-4 sm:px-6 py-3.5 sm:py-4">
+              <span className="w-full sm:w-40 shrink-0 text-xs sm:text-sm font-medium text-slate-500">Remarks / Notes</span>
               <span className="text-sm font-semibold text-slate-900 whitespace-pre-wrap break-words min-w-0 flex-1">
                 {remarks || '-'}
               </span>

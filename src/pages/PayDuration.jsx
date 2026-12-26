@@ -64,7 +64,7 @@ export default function PayDuration() {
   };
 
   return (
-    <div className="w-full min-h-[calc(100vh-140px)] py-10 px-4 sm:px-6 flex flex-col items-center justify-center font-sans">
+    <div className="w-full min-h-[calc(100vh-140px)] pt-3 pb-10 px-4 sm:px-6 flex flex-col items-center justify-center font-sans">
       {/* Centered Portal Themed Card */}
       <div className="w-full max-w-[480px] bg-white/85 backdrop-blur-xl text-slate-800 p-8 sm:p-10 rounded-[32px] border border-slate-200/90 shadow-2xl shadow-slate-200/70 relative transition-all">
 

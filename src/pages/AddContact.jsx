@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
+  Check,
   ChevronDown,
   CircleAlert,
   CircleCheckBig,
+  X,
 } from 'lucide-react';
 import { getDepartments } from '../lib/departmentApi';
 import { getDesignations } from '../lib/designationApi';
@@ -71,8 +73,8 @@ const inputClass =
   'w-full px-3 py-2 bg-white border border-slate-200/90 rounded-xl text-sm font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs';
 
 const InlineInputField = ({ label, required, children, className = '' }) => (
-  <div className={`flex items-start sm:items-center gap-4 px-6 py-3.5 ${className}`}>
-    <label className="w-32 sm:w-40 shrink-0 text-sm font-medium text-slate-500 pt-2 sm:pt-0">
+  <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-4 px-4 sm:px-6 py-3.5 ${className}`}>
+    <label className="w-full sm:w-36 md:w-40 shrink-0 text-xs sm:text-sm font-medium text-slate-500">
       {label}
       {required && <span className="text-rose-500 ml-0.5">*</span>}
     </label>
@@ -482,7 +484,7 @@ export default function AddContact() {
   const displayName = [formData.firstName, formData.lastName].filter(Boolean).join(' ').trim();
 
   return (
-    <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-6 animate-in fade-in duration-500">
+    <div className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] px-4 sm:px-6 pt-3 pb-10 animate-in fade-in duration-500">
       <div className="max-w-[1400px] mx-auto">
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Card Header (matching ViewContact) */}
@@ -500,17 +502,23 @@ export default function AddContact() {
               <button
                 type="button"
                 onClick={handleCancel}
-                className="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                aria-label="Cancel"
+                title="Cancel"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all cursor-pointer"
               >
-                Cancel
+                <X className="w-4 h-4" />
+                <span className="hidden sm:inline">Cancel</span>
               </button>
               <button
                 type="submit"
                 form="admin-contact-form"
                 disabled={isSaving}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
+                aria-label={isSaving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client Contact'}
+                title={isSaving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client Contact'}
+                className="inline-flex items-center gap-1.5 px-3 sm:px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
               >
-                {isSaving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client Contact'}
+                <Check className="w-4 h-4" />
+                <span className="hidden sm:inline">{isSaving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client Contact'}</span>
               </button>
             </div>
           </div>
@@ -781,8 +789,8 @@ export default function AddContact() {
               </div>
 
               {/* Row 8: Remarks / Notes */}
-              <div className="flex items-start gap-4 px-6 py-4">
-                <label className="w-32 sm:w-40 shrink-0 text-sm font-medium text-slate-500 pt-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-1.5 sm:gap-4 px-4 sm:px-6 py-4">
+                <label className="w-full sm:w-36 md:w-40 shrink-0 text-xs sm:text-sm font-medium text-slate-500 sm:pt-2">
                   Remarks / Notes
                 </label>
                 <div className="min-w-0 flex-1">

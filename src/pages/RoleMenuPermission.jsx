@@ -148,28 +148,28 @@ export default function RoleMenuPermission() {
   );
 
   return (
-    <div className="font-sans text-slate-900 pb-10 animate-in fade-in duration-700">
+    <div className="font-sans text-slate-900 px-4 sm:px-8 pt-3 pb-10 animate-in fade-in duration-700">
       <div className="max-w-[1200px] mx-auto space-y-8">
 
         {/* Modern Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-white/60 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 bg-white p-4 sm:p-6 rounded-3xl border border-white/60 shadow-sm">
           <div className="space-y-1">
-            <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent italic">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent italic">
               Role Menu Permission
             </h1>
-            <p className="text-slate-500 font-medium tracking-wide flex items-center gap-2">
-              <Lock className="w-4 h-4 text-indigo-600" />
+            <p className="text-slate-500 text-sm font-medium tracking-wide flex items-center gap-2">
+              <Lock className="w-4 h-4 text-indigo-600 shrink-0" />
               Configure sidebar visibility and operational reach for each role.
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="relative group">
+          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <div className="relative group flex-1 sm:flex-none">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-indigo-500 transition-colors" />
               <input
                 type="text"
                 placeholder="Search menus..."
-                className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all shadow-sm w-64"
+                className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all shadow-sm w-full sm:w-64"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -186,7 +186,7 @@ export default function RoleMenuPermission() {
             <table className="w-full text-left text-[13px] border-collapse min-w-[1280px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-slate-50 border-b border-slate-100">
-                  <th className="px-8 py-6 font-black text-slate-600 uppercase tracking-[0.2em] text-[10px] bg-slate-50 sticky left-0 z-20 w-[240px]">Menu Hierarchy</th>
+                  <th className="px-4 sm:px-8 py-4 sm:py-6 font-black text-slate-600 uppercase tracking-[0.2em] text-[10px] bg-slate-50 md:sticky md:left-0 z-20 min-w-[160px] md:w-[240px]">Menu Hierarchy</th>
                   {roles.map((role, idx) => (
                     <th key={`${role}-${idx}`} className="px-4 py-6 font-black text-slate-900 text-center whitespace-nowrap min-w-[110px]">
                       <div className="flex flex-col items-center gap-1">
@@ -205,7 +205,7 @@ export default function RoleMenuPermission() {
                 )}
                 {!isLoading && filteredMenus.map((menu, mIdx) => (
                   <tr key={menu.name} className="group hover:bg-indigo-50/40">
-                    <td className={`px-8 py-5 sticky left-0 z-10 bg-white group-hover:bg-indigo-50 border-r border-slate-100 ${menu.indent ? 'pl-14' : ''}`}>
+                    <td className={`px-4 sm:px-8 py-4 sm:py-5 md:sticky md:left-0 z-10 bg-white group-hover:bg-indigo-50 border-r border-slate-100 ${menu.indent ? 'pl-8 sm:pl-14' : ''}`}>
                       <div className="flex items-center gap-3">
                         <div className={`p-2 rounded-xl ${menu.indent ? 'bg-slate-50 text-slate-600' : 'bg-indigo-600 text-white'}`}>
                           {menu.icon}
@@ -237,7 +237,7 @@ export default function RoleMenuPermission() {
           </div>
 
           {/* Legend Footer */}
-          <div className="px-10 py-6 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
+          <div className="px-4 sm:px-10 py-4 sm:py-6 bg-slate-50/50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-4 text-[11px] font-black uppercase tracking-widest text-slate-600">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded bg-indigo-600 shadow-sm" />

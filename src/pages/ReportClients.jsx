@@ -22,7 +22,7 @@ export default function ReportClients() {
   const entry = data?.activity.find((a) => a.key === status);
 
   return (
-    <div ref={top} data-no-export className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] p-4 sm:p-8">
+    <div ref={top} data-no-export className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] px-4 sm:px-8 pt-3 pb-8">
       <div className="max-w-[1400px] mx-auto space-y-4">
         <Link to="/report" className="inline-flex items-center gap-2 text-sm font-medium text-indigo-600 hover:text-indigo-800">
           <ArrowLeft size={16} /> Back to Reports

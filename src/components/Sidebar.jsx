@@ -25,7 +25,7 @@ const toSubmenuId = (label) => `submenu-${label.toLowerCase().replace(/\s+/g, "-
 
 // --- Sidebar Component ---
 
-const Sidebar = ({ isCollapsed = false, onExpand }) => {
+const Sidebar = ({ isCollapsed = false, onExpand, onCloseMobile }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [openMenus, setOpenMenus] = useState(() => getActiveParentMenus(location.pathname));
@@ -133,6 +133,7 @@ const Sidebar = ({ isCollapsed = false, onExpand }) => {
                             <NavLink
                               key={subItem.label}
                               to={subItem.to}
+                              onClick={() => onCloseMobile?.()}
                               className={({ isActive: isSubActive }) => `
                                 flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-300
                                 ${isSubActive
@@ -180,6 +181,7 @@ const Sidebar = ({ isCollapsed = false, onExpand }) => {
                 <NavLink
                   to={to}
                   end={to === "/"}
+                  onClick={() => onCloseMobile?.()}
                   className={({ isActive: isNavActive }) => `
                     flex items-center gap-3.5 ${isCollapsed ? "justify-center px-0 h-12" : "px-4 h-12"} rounded-xl transition-all duration-300 group
                     ${isNavActive

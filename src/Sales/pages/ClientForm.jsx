@@ -1,7 +1,10 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
+  Check,
   ChevronDown,
+  Eye,
+  EyeOff,
   UploadCloud,
   FileText,
   X,
@@ -71,12 +74,14 @@ const emptyClient = {
   countryCode: "+91",
   phone: "",
   website: "",
+  portal: "",
+  portalPassword: "",
   address: "",
   country: "",
   state: "",
   city: "",
   zip: "",
-  currency: "INR",
+  currency: "USD",
   gstIn: "",
   vat: "",
   billingEmail: "",
@@ -244,6 +249,9 @@ const ClientForm = () => {
   const [documentDescription, setDocumentDescription] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(true);
+  const [showPortalPassword, setShowPortalPassword] = useState(false);
+  const [emailUnlocked, setEmailUnlocked] = useState(false);
+  const [portalPasswordUnlocked, setPortalPasswordUnlocked] = useState(false);
   const fileInputRef = useRef(null);
 
   const [masters, setMasters] = useState({
@@ -284,7 +292,7 @@ const ClientForm = () => {
         setForm((prev) => ({
           ...prev,
           domain: prev.domain || domainList.find((d) => d === "Gaming Company") || domainList[0] || "",
-          ...(prev.country ? {} : defaultLoc),
+          ...(prev.country ? {} : { ...defaultLoc, currency: prev.currency || "USD" }),
         }));
       }
     });
@@ -319,6 +327,7 @@ const ClientForm = () => {
           state,
           city,
           zip,
+          currency: client.currency || "USD",
           countryCode,
           phone: phone.replace(/\D/g, ""),
           registrationDate: client.registrationDate
@@ -438,6 +447,8 @@ const ClientForm = () => {
         email: trim(form.email),
         phone: form.phone ? `${form.countryCode} ${form.phone}`.trim() : "",
         website: trim(form.website),
+        portal: trim(form.portal),
+        portalPassword: trim(form.portalPassword),
         address: trim(form.address),
         country: trim(form.country),
         state: trim(form.state),
@@ -539,22 +550,28 @@ const ClientForm = () => {
               <button
                 type="button"
                 onClick={handleCancel}
-                className="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                aria-label="Cancel"
+                title="Cancel"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all cursor-pointer"
               >
-                Cancel
+                <X className="w-4 h-4" />
+                <span className="hidden sm:inline">Cancel</span>
               </button>
               <button
                 type="submit"
                 form="client-form"
                 disabled={saving}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
+                aria-label={saving ? "Saving..." : isEdit ? "Save Changes" : "Create Client"}
+                title={saving ? "Saving..." : isEdit ? "Save Changes" : "Create Client"}
+                className="inline-flex items-center gap-1.5 px-3 sm:px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
               >
-                {saving ? "Saving..." : isEdit ? "Save Changes" : "Create Client"}
+                <Check className="w-4 h-4" />
+                <span className="hidden sm:inline">{saving ? "Saving..." : isEdit ? "Save Changes" : "Create Client"}</span>
               </button>
             </div>
           </div>
 
-          <form id="client-form" onSubmit={handleSubmit} className="p-6">
+          <form id="client-form" autoComplete="off" onSubmit={handleSubmit} className="p-6">
             {error && (
               <div className="mb-6 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
                 <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
@@ -686,16 +703,33 @@ const ClientForm = () => {
                     Contact Information
                   </h3>
                   <div className="space-y-3">
-                    <Field label="Email Address">
-                      <input
-                        name="email"
-                        type="email"
-                        className={inputClass}
-                        placeholder="Email Address"
-                        value={form.email}
-                        onChange={handleChange}
-                      />
-                    </Field>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field label="Email Address">
+                        <input
+                          name="clientEmail"
+                          type="email"
+                          autoComplete="off"
+                          readOnly={!emailUnlocked}
+                          onFocus={() => setEmailUnlocked(true)}
+                          onMouseDown={() => setEmailUnlocked(true)}
+                          className={inputClass}
+                          placeholder="Email Address"
+                          value={form.email}
+                          onChange={(e) => updateField("email", e.target.value)}
+                        />
+                      </Field>
+
+                      <Field label="Website">
+                        <input
+                          name="website"
+                          type="text"
+                          className={inputClass}
+                          placeholder="https://..."
+                          value={form.website}
+                          onChange={handleChange}
+                        />
+                      </Field>
+                    </div>
 
                     <Field label="Phone Number">
                       <div className="flex items-center gap-2 w-full">
@@ -716,16 +750,45 @@ const ClientForm = () => {
                       </div>
                     </Field>
 
-                    <Field label="Website">
-                      <input
-                        name="website"
-                        type="text"
-                        className={inputClass}
-                        placeholder="https://..."
-                        value={form.website}
-                        onChange={handleChange}
-                      />
-                    </Field>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field label="Portal">
+                        <input
+                          name="clientPortal"
+                          type="text"
+                          autoComplete="off"
+                          className={inputClass}
+                          placeholder="Portal URL or login"
+                          value={form.portal || ""}
+                          onChange={(e) => updateField("portal", e.target.value)}
+                        />
+                      </Field>
+
+                      <Field label="Portal Password">
+                        <div className="relative">
+                          <input
+                            name="clientPortalPassword"
+                            type={showPortalPassword ? "text" : "password"}
+                            autoComplete="new-password"
+                            readOnly={!portalPasswordUnlocked}
+                            onFocus={() => setPortalPasswordUnlocked(true)}
+                            onMouseDown={() => setPortalPasswordUnlocked(true)}
+                            className={`${inputClass} pr-10`}
+                            placeholder="Portal password"
+                            value={form.portalPassword || ""}
+                            onChange={(e) => updateField("portalPassword", e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPortalPassword((prev) => !prev)}
+                            aria-label={showPortalPassword ? "Hide portal password" : "Show portal password"}
+                            title={showPortalPassword ? "Hide password" : "Show password"}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                          >
+                            {showPortalPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </Field>
+                    </div>
                   </div>
                 </div>
 
@@ -869,7 +932,7 @@ const ClientForm = () => {
                     <Field label="Billing Note" className="sm:col-span-3">
                       <textarea
                         name="billingNotes"
-                        rows={2}
+                        rows={5}
                         className={`${inputClass} resize-y`}
                         placeholder="Internal billing instructions, not printed on the invoice"
                         value={form.billingNotes}

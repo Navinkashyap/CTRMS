@@ -35,10 +35,19 @@ const isLegacyFileUrl = (url) => {
 // public — those are redirected through untouched (see LEGACY_FILE_HOSTS).
 router.get("/view", async (req, res, next) => {
   try {
-    const { url } = req.query;
+    const { url, download, name } = req.query;
     if (!url) {
       return res.status(400).json({ message: "url is required" });
     }
+
+    const isDownload = download === "1" || download === "true";
+    const rawName = typeof name === "string" ? name.trim() : "";
+    const urlExt = typeof url === "string" ? path.extname(url.split("?")[0] || "") : "";
+    const downloadName = rawName
+      ? path.extname(rawName)
+        ? rawName
+        : `${rawName}${urlExt}`
+      : undefined;
 
     // Documents saved on the API server's own disk (vendor profile documents,
     // project reference files) are stored as a relative /uploads/<file> path.
@@ -50,6 +59,9 @@ router.get("/view", async (req, res, next) => {
         return res
           .status(404)
           .json({ message: "File not found on the server. Please re-upload it." });
+      }
+      if (isDownload) {
+        return res.download(filePath, downloadName || path.basename(url));
       }
       return res.sendFile(filePath);
     }
@@ -63,7 +75,12 @@ router.get("/view", async (req, res, next) => {
       return res.status(400).json({ message: "Unsupported file url" });
     }
 
-    return res.redirect(await presignedUrl(key));
+    return res.redirect(
+      await presignedUrl(key, {
+        download: isDownload,
+        downloadName: downloadName || path.basename(key),
+      })
+    );
   } catch (error) {
     return next(error);
   }

@@ -61,7 +61,32 @@ export default function ContactList() {
   const location = useLocation();
   const [contacts, setContacts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = usePersistentState('ContactList.search', location.state?.clientName || '', { session: true, override: Boolean(location.state?.clientName) });
+  const [searchQuery, setSearchQuery] = usePersistentState(
+    'ContactList.search',
+    location.state?.clientId ? '' : location.state?.clientName || '',
+    { session: true, override: Boolean(location.state?.clientId || location.state?.clientName) }
+  );
+  const [clientFilter, setClientFilter] = useState(() =>
+    location.state?.clientId
+      ? { id: location.state.clientId, name: location.state.clientName || '' }
+      : null
+  );
+
+  useEffect(() => {
+    if (location.state?.clientId) {
+      setClientFilter({ id: location.state.clientId, name: location.state.clientName || '' });
+      setSearchQuery('');
+    } else {
+      setClientFilter(null);
+    }
+  }, [location.state?.clientId, location.state?.clientName, setSearchQuery]);
+
+  const clearClientFilter = () => {
+    setClientFilter(null);
+    if (location.state?.clientId) {
+      navigate('/contacts', { replace: true });
+    }
+  };
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [activeMenuId, setActiveMenuId] = useState(null);
 
@@ -114,12 +139,20 @@ export default function ContactList() {
 
   const filteredContacts = React.useMemo(() => {
     const query = searchQuery.toLowerCase();
-    let result = contacts.filter(contact =>
-      (contact.firstName?.toLowerCase() || '').includes(query) ||
-      (contact.lastName?.toLowerCase() || '').includes(query) ||
-      (contact.email?.toLowerCase() || '').includes(query) ||
-      (contact.company?.toLowerCase() || '').includes(query)
-    );
+    let result = contacts.filter((contact) => {
+      if (clientFilter) {
+        const matchesClient =
+          String(contact.clientId || '') === String(clientFilter.id) ||
+          Boolean(contact.company && clientFilter.name && contact.company === clientFilter.name);
+        if (!matchesClient) return false;
+      }
+      return (
+        (contact.firstName?.toLowerCase() || '').includes(query) ||
+        (contact.lastName?.toLowerCase() || '').includes(query) ||
+        (contact.email?.toLowerCase() || '').includes(query) ||
+        (contact.company?.toLowerCase() || '').includes(query)
+      );
+    });
 
     if (sortConfig.key) {
       result = [...result].sort((a, b) => {
@@ -141,7 +174,7 @@ export default function ContactList() {
     }
 
     return result;
-  }, [contacts, searchQuery, sortConfig]);
+  }, [contacts, searchQuery, sortConfig, clientFilter]);
 
   const handleEdit = (contact) => {
     navigate('/contacts/add-contact', { state: { contact } });
@@ -187,18 +220,29 @@ export default function ContactList() {
 
   const sel = useRowSelection(filteredContacts);
   return (
-    <div className="font-sans text-slate-900 h-[calc(100vh-64px)] min-h-0 flex flex-col bg-[#fafbfc] px-4 sm:px-8 pt-1.5 pb-0 animate-in fade-in duration-700">
+    <div className="font-sans text-slate-900 min-h-[420px] h-[calc(100vh-64px)] flex flex-col bg-[#fafbfc] px-3 sm:px-8 pt-1.5 pb-0 animate-in fade-in duration-700">
       <div className="max-w-[1400px] w-full mx-auto flex-1 min-h-0 flex flex-col gap-2.5">
         {/* Header Section */}
         <div className="shrink-0">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white py-3 px-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
             <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
                 Contact List
               </h1>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
                 {filteredContacts.length} CONTACTS
               </span>
+              {clientFilter && (
+                <button
+                  type="button"
+                  onClick={clearClientFilter}
+                  title="Show all contacts"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <span>{clientFilter.name || 'Client Contacts'}</span>
+                  <X className="w-3.5 h-3.5 text-slate-500" />
+                </button>
+              )}
               {sel.count > 0 && (
                 <EmailBar sel={sel} rows={filteredContacts} getEmail={(r) => r.email} />
               )}
@@ -231,10 +275,12 @@ export default function ContactList() {
 
                 <button
                   onClick={handleAdd}
-                  className="flex flex-1 md:flex-none items-center justify-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95"
+                  aria-label="Add Contact"
+                  title="Add Contact"
+                  className="flex items-center justify-center gap-2 px-3 sm:px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95 cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
-                  Add Contact
+                  <span className="hidden sm:inline">Add Contact</span>
                 </button>
               </div>
             </div>

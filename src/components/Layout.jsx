@@ -1,13 +1,17 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { Outlet } from "react-router-dom";
-import { useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 
 const Layout = () => {
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 selection:bg-indigo-500/30">
@@ -23,7 +27,11 @@ const Layout = () => {
       <div className={`fixed inset-y-0 left-0 z-[70] lg:relative lg:z-auto transition-transform duration-300 lg:translate-x-0 ${
         mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
       }`}>
-        <Sidebar isCollapsed={!sidebarOpen} onExpand={() => setSidebarOpen(true)} />
+        <Sidebar
+          isCollapsed={mobileMenuOpen ? false : !sidebarOpen}
+          onExpand={() => setSidebarOpen(true)}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+        />
       </div>
 
       <div className="flex-1 flex flex-col overflow-hidden bg-[#f1f5f9] relative">

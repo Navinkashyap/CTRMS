@@ -1,9 +1,12 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  Check,
   ChevronDown,
   CircleAlert,
   CircleCheckBig,
+  Eye,
+  EyeOff,
   UploadCloud,
   FileText,
   X,
@@ -70,7 +73,7 @@ const getInitialFormData = () => ({
   state: '',
   city: '',
   zip: '',
-  currency: 'INR',
+  currency: 'USD',
   gstIn: '',
   vat: '',
   billingEmail: '',
@@ -108,6 +111,7 @@ const normalizeClientForForm = (client) => {
     state,
     city,
     zip,
+    currency: client?.currency || 'USD',
     registrationDate: client?.registrationDate
       ? new Date(client.registrationDate).toISOString().split('T')[0]
       : getInitialFormData().registrationDate,
@@ -354,6 +358,9 @@ export default function AddClient() {
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [showPortalPassword, setShowPortalPassword] = useState(false);
+  const [emailUnlocked, setEmailUnlocked] = useState(false);
+  const [portalPasswordUnlocked, setPortalPasswordUnlocked] = useState(false);
 
   // Drag and drop documents state
   const [docRows, setDocRows] = useState([]);
@@ -403,7 +410,7 @@ export default function AddClient() {
           setFormData((prev) => ({
             ...prev,
             domain: activeTypes.find((t) => t.type === 'Gaming Company')?.type || activeTypes[0]?.type || 'Gaming Company',
-            ...(prev.country ? {} : defaultLoc),
+            ...(prev.country ? {} : { ...defaultLoc, currency: prev.currency || 'USD' }),
           }));
         }
       } catch (error) {
@@ -779,7 +786,7 @@ export default function AddClient() {
   const totalDocumentsCount = (formData.existingDocuments?.length || 0) + docRows.length;
 
   return (
-    <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-6 animate-in fade-in duration-500">
+    <div className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] px-4 sm:px-6 pt-3 pb-10 animate-in fade-in duration-500">
       <div className="max-w-[1400px] mx-auto">
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Card Header (matching ViewClient) */}
@@ -802,22 +809,28 @@ export default function AddClient() {
               <button
                 type="button"
                 onClick={handleCancel}
-                className="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                aria-label="Cancel"
+                title="Cancel"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all cursor-pointer"
               >
-                Cancel
+                <X className="w-4 h-4" />
+                <span className="hidden sm:inline">Cancel</span>
               </button>
               <button
                 type="submit"
                 form="admin-client-form"
                 disabled={saving}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
+                aria-label={saving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client'}
+                title={saving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client'}
+                className="inline-flex items-center gap-1.5 px-3 sm:px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
               >
-                {saving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client'}
+                <Check className="w-4 h-4" />
+                <span className="hidden sm:inline">{saving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Client'}</span>
               </button>
             </div>
           </div>
 
-          <form id="admin-client-form" onSubmit={handleSubmit} className="p-6">
+          <form id="admin-client-form" autoComplete="off" onSubmit={handleSubmit} className="p-6">
             {(errorMessage || successMessage) && (
               <div className="mb-6 space-y-3">
                 {errorMessage && (
@@ -954,15 +967,32 @@ export default function AddClient() {
                     Contact Information
                   </h3>
                   <div className="space-y-3">
-                    <Field label="Email Address">
-                      <input
-                        type="email"
-                        className={inputClass}
-                        placeholder="Email Address"
-                        value={formData.email}
-                        onChange={(e) => updateField('email', e.target.value)}
-                      />
-                    </Field>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field label="Email Address">
+                        <input
+                          type="email"
+                          name="clientEmail"
+                          autoComplete="off"
+                          readOnly={!emailUnlocked}
+                          onFocus={() => setEmailUnlocked(true)}
+                          onMouseDown={() => setEmailUnlocked(true)}
+                          className={inputClass}
+                          placeholder="Email Address"
+                          value={formData.email}
+                          onChange={(e) => updateField('email', e.target.value)}
+                        />
+                      </Field>
+
+                      <Field label="Website">
+                        <input
+                          type="url"
+                          className={inputClass}
+                          placeholder="https://..."
+                          value={formData.website}
+                          onChange={(e) => updateField('website', e.target.value)}
+                        />
+                      </Field>
+                    </div>
 
                     <Field label="Phone Number">
                       <div className="flex items-center gap-2 w-full">
@@ -983,20 +1013,12 @@ export default function AddClient() {
                       </div>
                     </Field>
 
-                    <Field label="Website">
-                      <input
-                        type="url"
-                        className={inputClass}
-                        placeholder="https://..."
-                        value={formData.website}
-                        onChange={(e) => updateField('website', e.target.value)}
-                      />
-                    </Field>
-
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <Field label="Portal">
                         <input
                           type="text"
+                          name="clientPortal"
+                          autoComplete="off"
                           className={inputClass}
                           placeholder="Portal URL or login"
                           value={formData.portal || ''}
@@ -1005,13 +1027,29 @@ export default function AddClient() {
                       </Field>
 
                       <Field label="Portal Password">
-                        <input
-                          type="text"
-                          className={inputClass}
-                          placeholder="Portal password"
-                          value={formData.portalPassword || ''}
-                          onChange={(e) => updateField('portalPassword', e.target.value)}
-                        />
+                        <div className="relative">
+                          <input
+                            type={showPortalPassword ? 'text' : 'password'}
+                            name="clientPortalPassword"
+                            autoComplete="new-password"
+                            readOnly={!portalPasswordUnlocked}
+                            onFocus={() => setPortalPasswordUnlocked(true)}
+                            onMouseDown={() => setPortalPasswordUnlocked(true)}
+                            className={`${inputClass} pr-10`}
+                            placeholder="Portal password"
+                            value={formData.portalPassword || ''}
+                            onChange={(e) => updateField('portalPassword', e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPortalPassword((prev) => !prev)}
+                            aria-label={showPortalPassword ? 'Hide portal password' : 'Show portal password'}
+                            title={showPortalPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                          >
+                            {showPortalPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
                       </Field>
                     </div>
                   </div>
@@ -1143,7 +1181,7 @@ export default function AddClient() {
                     <Field label="Billing Note" className="sm:col-span-3">
                       <textarea
                         name="billingNotes"
-                        rows={2}
+                        rows={5}
                         className={`${inputClass} resize-y`}
                         placeholder="Internal billing instructions, not printed on the invoice"
                         value={formData.billingNotes}

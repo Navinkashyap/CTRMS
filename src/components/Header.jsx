@@ -76,7 +76,7 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
 
   return (
     <>
-      <header className="h-[64px] bg-white/70 backdrop-blur-xl border-b border-white flex items-center px-4 md:px-8 gap-4 sticky top-0 z-50 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)]">
+      <header className="h-[64px] bg-white/70 backdrop-blur-xl border-b border-white flex items-center px-3 sm:px-4 md:px-8 gap-2 sm:gap-4 sticky top-0 z-50 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)]">
         {/* Hamburger */}
         <button
           onClick={() => {
@@ -178,10 +178,10 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
             onClick={() => setIsProfileModalOpen(false)}
           />
 
-          <div className="relative bg-white rounded-[2rem] w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white max-h-[90vh] overflow-y-auto custom-scrollbar">
-            <div className="p-8 border-b border-slate-50 flex items-center justify-between sticky top-0 bg-white z-10">
+          <div className="relative bg-white rounded-3xl sm:rounded-[2rem] w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div className="p-5 sm:p-8 border-b border-slate-50 flex items-center justify-between sticky top-0 bg-white z-10">
               <div>
-                <h2 className="text-2xl font-black text-slate-900 tracking-tight italic">Profile Details</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight italic">Profile Details</h2>
                 <p className="text-slate-600 text-[10px] font-black uppercase tracking-[0.2em] mt-1 text-left">Manage your account information</p>
               </div>
               <button
@@ -192,9 +192,9 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
               </button>
             </div>
 
-            <form onSubmit={handleUpdate} className="p-8 space-y-8">
+            <form onSubmit={handleUpdate} className="p-5 sm:p-8 space-y-6 sm:space-y-8">
               {/* Grid 1: Mobile & Email */}
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                 <div className="space-y-2">
                   <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1 text-left">
                     Mobile <span className="text-red-500 font-black">*</span>
@@ -223,7 +223,7 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
               </div>
 
               {/* Grid 2: DOB & Gender */}
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                 <div className="space-y-2">
                   <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1 text-left">
                     Date of Birth <span className="text-red-500 font-black">*</span>
@@ -256,7 +256,7 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
               </div>
 
               {/* Grid 3: Country & State */}
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                 <div className="space-y-2">
                   <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1 text-left">
                     Country <span className="text-red-500 font-black">*</span>
@@ -294,7 +294,7 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
               </div>
 
               {/* Grid 4: City & Zip Code */}
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                 <div className="space-y-2">
                   <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1 text-left">
                     City
@@ -358,10 +358,10 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
               </label>
 
               {/* Submit Button */}
-              <div className="pt-6">
+              <div className="pt-4 sm:pt-6">
                 <button
                   type="submit"
-                  className="px-8 py-3 bg-[#3f5bb5] hover:bg-[#344d9c] text-white rounded-xl font-bold text-sm transition-all active:scale-95 shadow-lg shadow-blue-500/20"
+                  className="w-full sm:w-auto px-8 py-3 bg-[#3f5bb5] hover:bg-[#344d9c] text-white rounded-xl font-bold text-sm transition-all active:scale-95 shadow-lg shadow-blue-500/20"
                 >
                   Update
                 </button>

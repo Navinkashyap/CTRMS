@@ -101,14 +101,14 @@ export default function City() {
   };
 
   return (
-    <div className="font-sans text-slate-900 pb-10 min-h-screen bg-[#fafbfc] p-4 sm:p-8 animate-in fade-in duration-700">
-      <div className="max-w-[1400px] mx-auto space-y-4">
+    <div className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] px-4 sm:px-8 pt-2 pb-10 animate-in fade-in duration-700">
+      <div className="max-w-[1400px] mx-auto space-y-3">
 
         {/* Modern Header Section (Sticky / Non-scrollable) */}
-        <div className="sticky top-0 z-30 bg-[#fafbfc]/95 backdrop-blur-md py-2.5">
+        <div className="sticky top-0 z-30 bg-[#fafbfc]/95 backdrop-blur-md pt-1 pb-1.5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
             <div className="space-y-1.5">
-              <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
                 City List
               </h1>
               <p className="text-slate-500 text-sm font-medium tracking-wide flex items-center gap-3">
@@ -138,10 +138,12 @@ export default function City() {
               </button>
               <button
                 onClick={handleAddClick}
-                className="group relative flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95"
+                aria-label="Add City"
+                title="Add City"
+                className="group relative flex items-center gap-2 px-3 sm:px-6 py-2.5 bg-indigo-600 text-white rounded-2xl text-sm font-semibold shadow-[0_4px_12px_-2px_rgba(79,70,229,0.3)] hover:bg-indigo-700 transition-all active:scale-95 cursor-pointer"
               >
                 <Plus className="relative w-4 h-4" />
-                <span className="relative">Add City</span>
+                <span className="hidden sm:inline relative">Add City</span>
               </button>
             </div>
           </div>
@@ -279,11 +281,11 @@ export default function City() {
                       placeholder="e.g. Pune City"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-6">
-                    <div className="space-y-2 text-slate-600 uppercase tracking-widest text-[11px] font-black">Short Name</div>
-                    <div className="space-y-2 text-slate-600 uppercase tracking-widest text-[11px] font-black">Status</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                    <div className="space-y-2 text-slate-600 uppercase tracking-widest text-[11px] font-black hidden sm:block">Short Name</div>
+                    <div className="space-y-2 text-slate-600 uppercase tracking-widest text-[11px] font-black hidden sm:block">Status</div>
                   </div>
-                  <div className="grid grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                     <input
                       required type="text" className="w-full px-5 py-3.5 bg-slate-50 border border-transparent rounded-2xl focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none text-[15px] font-bold"
                       value={formData.shortName} onChange={(e) => setFormData({ ...formData, shortName: e.target.value })}

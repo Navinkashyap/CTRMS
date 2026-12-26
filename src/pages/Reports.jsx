@@ -322,28 +322,39 @@ export default function Reports() {
   const View = VIEWS[tab];
   // Picking a date switches to "Custom", keeping the other end as it was shown.
   const setDate = (key, value) => setSaved({ ...saved, ...range, period: 'custom', [key]: value });
-  const field = 'h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500';
+  const field = 'px-3.5 py-2.5 bg-slate-50/50 hover:bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all focus:bg-white';
 
   return (
     // data-no-export: every table here has its own CSV button, so the header's is hidden.
-    <div data-no-export className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] p-4 sm:p-8">
-      <div className="max-w-[1400px] mx-auto space-y-4">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="mr-auto">
-            <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Reports</h1>
-            <p className="m-0 mt-1 text-sm text-slate-500">
-              {range.from || range.to ? `Showing ${showDay(range.from)} to ${showDay(range.to)}` : 'Showing all records, from the beginning till today'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Period" className={field} value={period} onChange={(e) => setSaved({ ...saved, ...range, period: e.target.value })}>
-              {Object.entries(PERIODS).map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
-              ))}
-            </select>
-            <input type="date" aria-label="From date" className={field} value={range.from} onChange={(e) => setDate('from', e.target.value)} />
-            <span className="text-xs text-slate-400">to</span>
-            <input type="date" aria-label="To date" className={field} value={range.to} onChange={(e) => setDate('to', e.target.value)} />
+    <div data-no-export className="font-sans text-slate-900 min-h-screen bg-[#fafbfc] px-4 sm:px-8 pt-2 pb-10 animate-in fade-in duration-700">
+      <div className="max-w-[1400px] mx-auto space-y-3">
+        {/* Modern Header Section (Sticky / Non-scrollable) */}
+        <div className="sticky top-0 z-30 bg-[#fafbfc]/95 backdrop-blur-md pt-1 pb-1.5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:px-6 rounded-3xl border border-slate-100 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 via-blue-800 to-indigo-900 bg-clip-text text-transparent">
+                  Reports
+                </h1>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 font-semibold text-[10px] uppercase tracking-wider">
+                  {TABS[tab]?.label || tab}
+                </span>
+              </div>
+              <p className="text-slate-500 text-sm font-medium tracking-wide">
+                {range.from || range.to ? `Showing ${showDay(range.from)} to ${showDay(range.to)}` : 'Showing all records, from the beginning till today'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select aria-label="Period" className={field} value={period} onChange={(e) => setSaved({ ...saved, ...range, period: e.target.value })}>
+                {Object.entries(PERIODS).map(([key, label]) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
+              </select>
+              <input type="date" aria-label="From date" className={field} value={range.from} onChange={(e) => setDate('from', e.target.value)} />
+              <span className="text-xs font-medium text-slate-400">to</span>
+              <input type="date" aria-label="To date" className={field} value={range.to} onChange={(e) => setDate('to', e.target.value)} />
+            </div>
           </div>
         </div>
 

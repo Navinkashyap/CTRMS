@@ -40,9 +40,9 @@ const decodeName = (originalname = "") => {
 // Node as latin-1, so a non-ASCII filename makes the two disagree and S3 answers
 // SignatureDoesNotMatch. RFC 5987 keeps the header pure ASCII: `filename` holds a
 // stripped-down fallback and `filename*` carries the real percent-encoded name.
-const contentDisposition = (originalname) => {
+const contentDisposition = (originalname, type = "inline") => {
   const ascii = originalname.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "");
-  return `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(originalname)}`;
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(originalname)}`;
 };
 
 // Uploaded names reach us straight from the browser, so they can carry path
@@ -161,10 +161,20 @@ export const keyFromUrl = (url = "") => {
 
 // Short-lived signed link for a private object. Long enough for the browser to
 // follow the redirect and download, short enough that a copied link goes stale.
-export const presignedUrl = (key, { expiresIn = 300 } = {}) =>
+export const presignedUrl = (key, { expiresIn = 300, download = false, downloadName } = {}) =>
   getSignedUrl(
     s3Client(),
-    new GetObjectCommand({ Bucket: bucket(), Key: key }),
+    new GetObjectCommand({
+      Bucket: bucket(),
+      Key: key,
+      ...(download
+        ? {
+            ResponseContentDisposition: downloadName
+              ? contentDisposition(downloadName, "attachment")
+              : "attachment",
+          }
+        : {}),
+    }),
     { expiresIn }
   );
 
