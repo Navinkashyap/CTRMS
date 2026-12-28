@@ -7,7 +7,7 @@ import { fileURLToPath } from "url";
 import Project, { withClientStatus } from "../models/Project.js";
 import VMSProject from "../VMS/models/VMSProject.js";
 import Job from "../models/Job.js";
-import { calcGst, isClientSameState } from "../utils/gst.js";
+import { calcGst, isClientSameState, resolveGstSelection } from "../utils/gst.js";
 import { planClientStatus, initialClientStatus } from "../utils/clientStatusSync.js";
 import { CLIENT_STATUS } from "../utils/workflowStatus.js";
 
@@ -123,13 +123,14 @@ const calcTaskFees = (quantity, rate) =>
 // and the split without having to know the client's address.
 function gstSplitFor(project) {
   const sameState = isClientSameState(project.client);
-  const { taxPercent } = calcGst(0, project, sameState);
+  const { taxPercent, sameState: effectiveSameState } = calcGst(0, project, sameState);
+  const { igstSelected, cgstSelected, sgstSelected } = resolveGstSelection(project, sameState);
   return {
-    gstSameState: !!project.gstEnabled && sameState,
+    gstSameState: !!project.gstEnabled && effectiveSameState,
     gstPercentage: taxPercent,
-    cgstPercent: Number(project.cgstPercent) || 0,
-    sgstPercent: Number(project.sgstPercent) || 0,
-    igstPercent: Number(project.igstPercent) || 0,
+    cgstPercent: cgstSelected ? Number(project.cgstPercent) || 0 : 0,
+    sgstPercent: sgstSelected ? Number(project.sgstPercent) || 0 : 0,
+    igstPercent: igstSelected ? Number(project.igstPercent) || 0 : 0,
   };
 }
 

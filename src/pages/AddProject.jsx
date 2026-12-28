@@ -9,7 +9,7 @@ import { getTools } from '../lib/toolApi';
 import { getSpecializations } from '../lib/specializationApi';
 import { getUnits } from '../lib/unitApi';
 import { getServices } from '../lib/serviceApi';
-import { calcGst, isClientSameState } from '../lib/gst';
+import { calcGst, formatGstSummary, isClientSameState, resolveGstSelection, toggleGstOption } from '../lib/gst';
 import { sortAlpha } from '../lib/sortOptions';
 import { NEW_PROJECT_STATUSES, STATUS, statusOptions } from '../lib/projectStatus';
 
@@ -121,6 +121,9 @@ export default function AddProject() {
       translationTool: '',
       subjectMatter: '',
       gstEnabled: false,
+      igstSelected: false,
+      cgstSelected: false,
+      sgstSelected: false,
       cgstPercent: 9,
       sgstPercent: 9,
       igstPercent: 18,
@@ -234,9 +237,10 @@ export default function AddProject() {
               translationTool: editData.translationTool || '',
               subjectMatter: editData.subjectMatter || '',
               gstEnabled: editData.gstEnabled || false,
-              cgstPercent: editData.cgstPercent ?? 9,
-              sgstPercent: editData.sgstPercent ?? 9,
-              igstPercent: editData.igstPercent ?? 18,
+              ...resolveGstSelection(editData, isClientSameState(editData.client)),
+              cgstPercent: 9,
+              sgstPercent: 9,
+              igstPercent: 18,
               otherCharges: editData.otherCharges || 0,
               otherChargesLabel: editData.otherChargesLabel || 'None',
               targets: editData.targets && editData.targets.length > 0 ? editData.targets.map(t => ({
@@ -318,6 +322,11 @@ export default function AddProject() {
       if (field === 'isProgramGroup' && !value) {
         next.programName = '';
       }
+      if (field === 'gstEnabled' && !value) {
+        next.igstSelected = false;
+        next.cgstSelected = false;
+        next.sgstSelected = false;
+      }
       if (field === 'client') {
         next.clientContact = '';
         const clientObj = clients.find((c) => c._id === value);
@@ -334,6 +343,10 @@ export default function AddProject() {
       }
       return next;
     });
+  };
+
+  const handleGstOptionToggle = (option) => {
+    setFormData((prev) => toggleGstOption(prev, option));
   };
 
   const selectedClient = clients.find((c) => c._id === formData.client);
@@ -597,10 +610,6 @@ export default function AddProject() {
     <div className="ap-page">
       {/* ── HEADER ── */}
       <header className="ap-header">
-        <div className="ap-header-brand">
-          <h1 className="ap-logo">Perfectrans<sup>™</sup></h1>
-          <p className="ap-logo-sub">A Brand of Convoq Technologies Pvt. Ltd.</p>
-        </div>
         <div className="ap-header-right">
           <button
             type="button"
@@ -613,9 +622,6 @@ export default function AddProject() {
             <ArrowLeft size={14} /> Back to Projects
           </button>
           <h2 className="ap-page-title">{isEditMode ? 'Edit Project' : 'Create Project'}</h2>
-        </div>
-        <div className="ap-avatar-circle">
-          <span style={{ fontSize: '16px' }}>👤</span>
         </div>
       </header>
 
@@ -636,196 +642,205 @@ export default function AddProject() {
           </div>
 
           <div className="ap-card-body">
-            <div className="ap-form-grid-2">
-              {/* Project ID */}
-              <div className="ap-field">
-                <label className="ap-label">Project ID</label>
-                <input
-                  type="text"
-                  value={formData.projectId || ''}
-                  onChange={(e) => handleInputChange('projectId', e.target.value)}
-                  className="ap-input"
-                  placeholder="Leave blank to auto-generate (e.g. PT25260050)"
-                />
-              </div>
-              {/* Project Code */}
-              <div className="ap-field">
-                <label className="ap-label">Project Code</label>
-                <input
-                  type="text"
-                  value={formData.projectCode}
-                  onChange={(e) => handleInputChange('projectCode', e.target.value)}
-                  className="ap-input"
-                  placeholder="e.g. PRJ-001"
-                />
-              </div>
-              {/* Status */}
-              <div className="ap-field">
-                <label className="ap-label">Status</label>
-                <select
-                  value={projectStatus}
-                  onChange={(e) => {
-                    setStatusEdited(true);
-                    handleInputChange('projectStatus', e.target.value);
-                  }}
-                  className="ap-input"
-                >
-                  {statusChoices.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
-              {/* Client */}
-              <div className="ap-field">
-                <label className="ap-label">Client</label>
-                <select
-                  value={formData.client}
-                  onChange={(e) => e.target.value === '__add_client__' ? navigateToQuickCreate('client') : handleInputChange('client', e.target.value)}
-                  className="ap-input"
-                >
-                  <option value="">Select Client</option>
-                  <option value="__add_client__">+ Add a client</option>
-                  {clients.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-                </select>
-              </div>
-              {/* Client Contact */}
-              <div className="ap-field">
-                <label className="ap-label">Client Contact</label>
-                <select
-                  value={formData.clientContact}
-                  onChange={(e) => e.target.value === '__add_contact__' ? navigateToQuickCreate('contact') : handleInputChange('clientContact', e.target.value)}
-                  className="ap-input"
-                >
-                  <option value="">Select Contact</option>
-                  <option value="__add_contact__">+ Add client contact</option>
-                  {contacts
-                    .filter(c => !formData.client || c.company === clients.find(cl => cl._id === formData.client)?.name || c.clientId === formData.client)
-                    .map(c => <option key={c._id} value={c._id}>{c.firstName} {c.lastName}</option>)}
-                </select>
-              </div>
-              {/* Start Date */}
-              <div className="ap-field">
-                <label className="ap-label">Start Date</label>
-                <input
-                  type="date"
-                  value={formData.startDate}
-                  onChange={(e) => handleInputChange('startDate', e.target.value)}
-                  className="ap-input"
-                />
-              </div>
-              {/* Due Date + Due Time */}
-              <div className="ap-field-row">
-                <div className="ap-field" style={{ flex: 1 }}>
-                  <label className="ap-label">Due Date</label>
-                  <input
-                    type="date"
-                    value={formData.dueDate}
-                    onChange={(e) => handleInputChange('dueDate', e.target.value)}
-                    className="ap-input"
-                  />
-                </div>
-                <div className="ap-field" style={{ flex: 1 }}>
-                  <label className="ap-label">Due Time</label>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <input
-                      type="time"
-                      value={formData.dueTime}
-                      onChange={(e) => handleInputChange('dueTime', e.target.value)}
-                      className="ap-input"
-                      style={{ flex: 1 }}
-                    />
-                    <select
-                      value={formData.dueTimeZone || 'IST'}
-                      onChange={(e) => handleInputChange('dueTimeZone', e.target.value)}
-                      className="ap-input"
-                      style={{ width: '90px', flex: 'none' }}
-                      aria-label="Due time zone"
-                    >
-                      <option value="IST">IST</option>
-                      <option value="EST">EST</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-              {/* Client PO# */}
-              <div className="ap-field">
-                <label className="ap-label">Client PO#</label>
-                <input
-                  type="text"
-                  value={formData.clientPO}
-                  onChange={(e) => handleInputChange('clientPO', e.target.value)}
-                  className="ap-input"
-                  placeholder="e.g. PO#12345"
-                />
-              </div>
-              {/* Client Project Code */}
-              <div className="ap-field">
-                <label className="ap-label">Client Project Code (CPC)</label>
-                <input
-                  type="text"
-                  value={formData.clientProjectCode}
-                  onChange={(e) => handleInputChange('clientProjectCode', e.target.value)}
-                  className="ap-input"
-                  placeholder="e.g. MS-0076565"
-                />
-              </div>
-              {/* Instruction */}
-              <div className="ap-field ap-full-width">
-                <label className="ap-label">Instruction</label>
+            <div className="ap-info-split">
+              {/* Left — Instruction Box */}
+              <div className="ap-instruction-box">
+                <label className="ap-label" htmlFor="admin-project-instruction">Instruction</label>
                 <textarea
-                  rows={7}
+                  id="admin-project-instruction"
+                  rows={8}
                   placeholder="Enter project instruction..."
                   value={formData.description}
-                  onChange={(e) => handleInputChange('description', e.target.value)}
-                  className="ap-input ap-textarea"
+                  onChange={(e) => {
+                    handleInputChange('description', e.target.value);
+                    e.target.style.height = 'auto';
+                    e.target.style.minHeight = `${Math.max(e.target.scrollHeight, 280)}px`;
+                  }}
+                  className="ap-input ap-textarea ap-instruction-textarea"
                 />
               </div>
-              {/* Program / Project Group */}
-              <div className="ap-field ap-full-width">
-                <label className="ap-label">Program / Project Group</label>
-                <div className="ap-radio-group">
-                  <label className="ap-radio-label">
+
+              {/* Right — Project Metadata Card */}
+              <div className="ap-info-fields-card">
+                <div className="ap-form-grid-2">
+                  {/* Project ID */}
+                  <div className="ap-field">
+                    <label className="ap-label">Project ID</label>
                     <input
-                      type="radio"
-                      name="isProgramGroup"
-                      checked={formData.isProgramGroup === true}
-                      onChange={() => handleInputChange('isProgramGroup', true)}
-                      className="ap-radio"
+                      type="text"
+                      value={formData.projectId || ''}
+                      onChange={(e) => handleInputChange('projectId', e.target.value)}
+                      className="ap-input"
+                      placeholder="Leave blank to auto-generate (e.g. PT25260050)"
                     />
-                    <span>Yes</span>
-                  </label>
-                  <label className="ap-radio-label">
+                  </div>
+                  {/* Project Code */}
+                  <div className="ap-field">
+                    <label className="ap-label">Project Code</label>
                     <input
-                      type="radio"
-                      name="isProgramGroup"
-                      checked={formData.isProgramGroup === false}
-                      onChange={() => handleInputChange('isProgramGroup', false)}
-                      className="ap-radio"
+                      type="text"
+                      value={formData.projectCode}
+                      onChange={(e) => handleInputChange('projectCode', e.target.value)}
+                      className="ap-input"
+                      placeholder="e.g. PRJ-001"
                     />
-                    <span>No</span>
-                  </label>
+                  </div>
+                  {/* Status */}
+                  <div className="ap-field">
+                    <label className="ap-label">Status</label>
+                    <select
+                      value={projectStatus}
+                      onChange={(e) => {
+                        setStatusEdited(true);
+                        handleInputChange('projectStatus', e.target.value);
+                      }}
+                      className="ap-input"
+                    >
+                      {statusChoices.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                  {/* Client */}
+                  <div className="ap-field">
+                    <label className="ap-label">Client</label>
+                    <select
+                      value={formData.client}
+                      onChange={(e) => e.target.value === '__add_client__' ? navigateToQuickCreate('client') : handleInputChange('client', e.target.value)}
+                      className="ap-input"
+                    >
+                      <option value="">Select Client</option>
+                      <option value="__add_client__">+ Add a client</option>
+                      {clients.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                    </select>
+                  </div>
+                  {/* Client Contact */}
+                  <div className="ap-field">
+                    <label className="ap-label">Client Contact</label>
+                    <select
+                      value={formData.clientContact}
+                      onChange={(e) => e.target.value === '__add_contact__' ? navigateToQuickCreate('contact') : handleInputChange('clientContact', e.target.value)}
+                      className="ap-input"
+                    >
+                      <option value="">Select Contact</option>
+                      <option value="__add_contact__">+ Add client contact</option>
+                      {contacts
+                        .filter(c => !formData.client || c.company === clients.find(cl => cl._id === formData.client)?.name || c.clientId === formData.client)
+                        .map(c => <option key={c._id} value={c._id}>{c.firstName} {c.lastName}</option>)}
+                    </select>
+                  </div>
+                  {/* Start Date */}
+                  <div className="ap-field">
+                    <label className="ap-label">Start Date</label>
+                    <input
+                      type="date"
+                      value={formData.startDate}
+                      onChange={(e) => handleInputChange('startDate', e.target.value)}
+                      className="ap-input"
+                    />
+                  </div>
+                  {/* Due Date */}
+                  <div className="ap-field">
+                    <label className="ap-label">Due Date</label>
+                    <input
+                      type="date"
+                      value={formData.dueDate}
+                      onChange={(e) => handleInputChange('dueDate', e.target.value)}
+                      className="ap-input"
+                    />
+                  </div>
+                  {/* Due Time */}
+                  <div className="ap-field">
+                    <label className="ap-label">Due Time</label>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <input
+                        type="time"
+                        value={formData.dueTime}
+                        onChange={(e) => handleInputChange('dueTime', e.target.value)}
+                        className="ap-input"
+                        style={{ flex: 1 }}
+                      />
+                      <select
+                        value={formData.dueTimeZone || 'IST'}
+                        onChange={(e) => handleInputChange('dueTimeZone', e.target.value)}
+                        className="ap-input"
+                        style={{ width: '90px', flex: 'none' }}
+                        aria-label="Due time zone"
+                      >
+                        <option value="IST">IST</option>
+                        <option value="EST">EST</option>
+                      </select>
+                    </div>
+                  </div>
+                  {/* Client PO# */}
+                  <div className="ap-field">
+                    <label className="ap-label">Client PO#</label>
+                    <input
+                      type="text"
+                      value={formData.clientPO}
+                      onChange={(e) => handleInputChange('clientPO', e.target.value)}
+                      className="ap-input"
+                      placeholder="e.g. PO#12345"
+                    />
+                  </div>
+                  {/* Client Project Code */}
+                  <div className="ap-field">
+                    <label className="ap-label">Client Project Code (CPC)</label>
+                    <input
+                      type="text"
+                      value={formData.clientProjectCode}
+                      onChange={(e) => handleInputChange('clientProjectCode', e.target.value)}
+                      className="ap-input"
+                      placeholder="e.g. MS-0076565"
+                    />
+                  </div>
+                  {/* Program / Project Group */}
+                  <div className="ap-field">
+                    <label className="ap-label">Program / Project Group</label>
+                    <div className="ap-radio-group">
+                      <label className="ap-radio-label">
+                        <input
+                          type="radio"
+                          name="isProgramGroup"
+                          checked={formData.isProgramGroup === true}
+                          onChange={() => handleInputChange('isProgramGroup', true)}
+                          className="ap-radio"
+                        />
+                        <span>Yes</span>
+                      </label>
+                      <label className="ap-radio-label">
+                        <input
+                          type="radio"
+                          name="isProgramGroup"
+                          checked={formData.isProgramGroup === false}
+                          onChange={() => handleInputChange('isProgramGroup', false)}
+                          className="ap-radio"
+                        />
+                        <span>No</span>
+                      </label>
+                    </div>
+                  </div>
+                  {formData.isProgramGroup && (
+                    <div className="ap-field">
+                      <label className="ap-label">
+                        Program Name <span style={{ color: '#ef4444' }}>*</span>
+                      </label>
+                      <input
+                        type="text"
+                        list="program-name-list"
+                        required
+                        placeholder="Select or enter program name"
+                        value={formData.programName}
+                        onChange={(e) => handleInputChange('programName', e.target.value)}
+                        className="ap-input"
+                      />
+                      <datalist id="program-name-list">
+                        {programNames.map((name) => (
+                          <option key={name} value={name} />
+                        ))}
+                      </datalist>
+                    </div>
+                  )}
                 </div>
               </div>
-              {/* Program Name (conditional) */}
-              {formData.isProgramGroup && (
-                <div className="ap-field ap-full-width">
-                  <label className="ap-label">
-                    Program Name <span style={{ color: '#ef4444' }}>*</span>
-                  </label>
-                  <input
-                    type="text"
-                    list="program-name-list"
-                    required
-                    placeholder="Select or enter program name"
-                    value={formData.programName}
-                    onChange={(e) => handleInputChange('programName', e.target.value)}
-                    className="ap-input"
-                  />
-                  <datalist id="program-name-list">
-                    {programNames.map((name) => (
-                      <option key={name} value={name} />
-                    ))}
-                  </datalist>
-                </div>
-              )}
             </div>
           </div>
         </section>
@@ -1105,40 +1120,38 @@ export default function AddProject() {
                 </div>
                 {formData.gstEnabled && (
                   <div className="ap-gst-inputs">
-                    {sameState ? (
+                    {!(formData.cgstSelected && formData.sgstSelected) && (
+                      <label className="ap-gst-check-label">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formData.igstSelected)}
+                          onChange={() => handleGstOptionToggle('igst')}
+                          className="ap-checkbox"
+                        />
+                        <span>IGST (18%)</span>
+                      </label>
+                    )}
+                    {!formData.igstSelected && (
                       <>
-                        <label className="ap-gst-field">
-                          CGST (%):
+                        <label className="ap-gst-check-label">
                           <input
-                            type="number"
-                            min="0"
-                            value={formData.cgstPercent}
-                            onChange={(e) => handleInputChange('cgstPercent', e.target.value)}
-                            className="ap-gst-input"
+                            type="checkbox"
+                            checked={Boolean(formData.cgstSelected)}
+                            onChange={() => handleGstOptionToggle('cgst')}
+                            className="ap-checkbox"
                           />
+                          <span>CGST (9%)</span>
                         </label>
-                        <label className="ap-gst-field">
-                          SGST (%):
+                        <label className="ap-gst-check-label">
                           <input
-                            type="number"
-                            min="0"
-                            value={formData.sgstPercent}
-                            onChange={(e) => handleInputChange('sgstPercent', e.target.value)}
-                            className="ap-gst-input"
+                            type="checkbox"
+                            checked={Boolean(formData.sgstSelected)}
+                            onChange={() => handleGstOptionToggle('sgst')}
+                            className="ap-checkbox"
                           />
+                          <span>SGST (9%)</span>
                         </label>
                       </>
-                    ) : (
-                      <label className="ap-gst-field">
-                        IGST (%):
-                        <input
-                          type="number"
-                          min="0"
-                          value={formData.igstPercent}
-                          onChange={(e) => handleInputChange('igstPercent', e.target.value)}
-                          className="ap-gst-input"
-                        />
-                      </label>
                     )}
                   </div>
                 )}
@@ -1154,7 +1167,7 @@ export default function AddProject() {
                     </tr>
                     <tr>
                       <td className="ap-summary-label">
-                        Tax{formData.gstEnabled ? (sameState ? ` (CGST ${formData.cgstPercent}% & SGST ${formData.sgstPercent}%)` : ` (IGST ${formData.igstPercent}%)`) : ''}
+                        Tax{formatGstSummary(formData, sameState)}
                       </td>
                       <td className="ap-summary-value">
                         {formData.gstEnabled ? taxAmount.toFixed(2) : '0.00'}
@@ -1256,31 +1269,15 @@ export default function AddProject() {
           border-top: 3.5px solid #4361ee;
           display: flex;
           align-items: center;
-          justify-content: space-between;
+          justify-content: flex-start;
           padding: 14px 32px;
           box-shadow: 0 1px 4px rgba(0,0,0,0.04);
           position: sticky;
           top: 0;
           z-index: 50;
         }
-        .ap-header-brand {}
-        .ap-logo {
-          font-size: 22px;
-          font-weight: 800;
-          color: #1e293b;
-          margin: 0;
-          line-height: 1.2;
-          letter-spacing: -0.3px;
-        }
-        .ap-logo sup { font-size: 11px; vertical-align: super; }
-        .ap-logo-sub {
-          font-size: 11px;
-          color: #94a3b8;
-          margin: 2px 0 0;
-          font-weight: 400;
-        }
         .ap-header-right {
-          text-align: right;
+          text-align: left;
         }
         .ap-back-btn {
           display: inline-flex;
@@ -1303,19 +1300,6 @@ export default function AddProject() {
           color: #1e293b;
           margin: 0;
           letter-spacing: -0.3px;
-        }
-        .ap-avatar-circle {
-          width: 36px;
-          height: 36px;
-          border-radius: 50%;
-          background: linear-gradient(135deg, #4361ee, #6366f1);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: #fff;
-          font-size: 14px;
-          font-weight: 700;
-          flex-shrink: 0;
         }
 
         /* ===== MAIN ===== */
@@ -1396,10 +1380,33 @@ export default function AddProject() {
         }
 
         /* ===== FORM GRID ===== */
-        .ap-form-grid-2 {
+        .ap-info-split {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 20px 28px;
+          gap: 28px;
+          align-items: stretch;
+        }
+        .ap-instruction-box {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+        }
+        .ap-instruction-textarea {
+          flex: 1;
+          min-height: 280px;
+        }
+        .ap-info-fields-card {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          height: 100%;
+        }
+        .ap-form-grid-2 {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 14px;
         }
         .ap-full-width { grid-column: 1 / -1; }
         .ap-field { display: flex; flex-direction: column; gap: 7px; }
@@ -1660,7 +1667,24 @@ export default function AddProject() {
         }
         .ap-billing-left { flex: 0 0 auto; }
         .ap-billing-right { flex: 0 0 auto; min-width: 300px; }
-        .ap-gst-inputs { display: flex; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+        .ap-gst-inputs { display: flex; align-items: center; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+        .ap-gst-option {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .ap-gst-check-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 13px;
+          font-weight: 600;
+          color: #334155;
+          cursor: pointer;
+          user-select: none;
+        }
+        .ap-checkbox { width: 15px; height: 15px; accent-color: #4361ee; cursor: pointer; }
+        .ap-gst-unit { font-size: 12px; font-weight: 600; color: #64748b; }
         .ap-gst-field {
           display: flex;
           align-items: center;
@@ -1813,6 +1837,10 @@ export default function AddProject() {
         .ap-btn-cancel:hover { background: #e2e8f0; }
 
         /* ===== RESPONSIVE ===== */
+        @media (max-width: 960px) {
+          .ap-info-split { grid-template-columns: 1fr; }
+          .ap-instruction-textarea { min-height: 160px; }
+        }
         @media (max-width: 768px) {
           .ap-header { padding: 12px 16px; flex-wrap: wrap; gap: 12px; }
           .ap-main { padding: 0 12px; margin: 16px auto; }

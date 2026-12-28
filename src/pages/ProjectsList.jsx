@@ -26,7 +26,7 @@ import { getProjects, deleteProject, updateProject, getProject } from '../lib/pr
 import { getContacts } from '../lib/contactApi';
 import { getClients } from '../lib/clientApi';
 import { getServices } from '../lib/serviceApi';
-import { isClientSameState } from '../lib/gst';
+import { isClientSameState, resolveGstSelection } from '../lib/gst';
 import { sortAlpha } from '../lib/sortOptions';
 import { usePersistentState } from '../lib/usePersistentState';
 import { useAutoRefresh } from '../lib/useAutoRefresh';
@@ -34,26 +34,30 @@ import { isProjectDone, projectStatusStyle, statusOptions } from '../lib/project
 
 const OVERRIDE_ELIGIBLE_PROJECT_IDS = ['PT25260002'];
 
-const formatProject = (project, managerMap = {}) => ({
-  ...project,
-  id: project._id,
-  client:
-    typeof project.client === 'object'
-      ? project.client?.name
-      : project.client || '—',
-  service:
-    typeof project.service === 'object'
-      ? project.service?.name
-      : project.service || '—',
-  manager: managerMap[project.manager] || project.manager || '—',
-  deadline: project.deadline
-    ? new Date(project.deadline).toISOString().split('T')[0]
-    : '—',
-  // Only the heads that actually apply: same-state client -> CGST + SGST, else IGST.
-  cgst: project.gstEnabled && isClientSameState(project.client) && project.cgstPercent ? `${project.cgstPercent}%` : '—',
-  sgst: project.gstEnabled && isClientSameState(project.client) && project.sgstPercent ? `${project.sgstPercent}%` : '—',
-  igst: project.gstEnabled && !isClientSameState(project.client) && project.igstPercent ? `${project.igstPercent}%` : '—',
-});
+const formatProject = (project, managerMap = {}) => {
+  const { igstSelected, cgstSelected, sgstSelected } = project.gstEnabled
+    ? resolveGstSelection(project, isClientSameState(project.client))
+    : { igstSelected: false, cgstSelected: false, sgstSelected: false };
+  return {
+    ...project,
+    id: project._id,
+    client:
+      typeof project.client === 'object'
+        ? project.client?.name
+        : project.client || '—',
+    service:
+      typeof project.service === 'object'
+        ? project.service?.name
+        : project.service || '—',
+    manager: managerMap[project.manager] || project.manager || '—',
+    deadline: project.deadline
+      ? new Date(project.deadline).toISOString().split('T')[0]
+      : '—',
+    cgst: cgstSelected && project.cgstPercent ? `${project.cgstPercent}%` : '—',
+    sgst: sgstSelected && project.sgstPercent ? `${project.sgstPercent}%` : '—',
+    igst: igstSelected && project.igstPercent ? `${project.igstPercent}%` : '—',
+  };
+};
 
 const allColumns = [
   { id: 'projectName', label: 'Project Name' },

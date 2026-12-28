@@ -108,10 +108,98 @@ export function isClientSameState(client, supplierGstin) {
 }
 
 /**
- * Split the tax on `subtotal` according to the place-of-supply rule.
+ * Resolve which GST components are active.
+ * Explicit selection flags (`igstSelected`, `cgstSelected`, `sgstSelected`) take
+ * precedence; legacy records without those flags fall back to place-of-supply.
+ */
+export function resolveGstSelection(record = {}, sameState = false) {
+  const hasExplicit =
+    record?.igstSelected !== undefined && record?.igstSelected !== null ||
+    record?.cgstSelected !== undefined && record?.cgstSelected !== null ||
+    record?.sgstSelected !== undefined && record?.sgstSelected !== null;
+
+  if (hasExplicit) {
+    if (record.igstSelected) {
+      return { igstSelected: true, cgstSelected: false, sgstSelected: false };
+    }
+    return {
+      igstSelected: false,
+      cgstSelected: Boolean(record.cgstSelected),
+      sgstSelected: Boolean(record.sgstSelected),
+    };
+  }
+
+  if (!record?.gstEnabled) {
+    return { igstSelected: false, cgstSelected: false, sgstSelected: false };
+  }
+
+  if (sameState) {
+    return {
+      igstSelected: false,
+      cgstSelected: Number(record.cgstPercent ?? 9) > 0,
+      sgstSelected: Number(record.sgstPercent ?? 9) > 0,
+    };
+  }
+
+  return {
+    igstSelected: Number(record.igstPercent ?? 18) > 0,
+    cgstSelected: false,
+    sgstSelected: false,
+  };
+}
+
+/**
+ * Mutually exclusive GST option toggle:
+ * - Selecting IGST clears CGST and SGST.
+ * - Selecting CGST or SGST clears IGST.
+ */
+export function toggleGstOption(prev, option) {
+  if (option === 'igst') {
+    const next = !prev.igstSelected;
+    return {
+      ...prev,
+      igstSelected: next,
+      ...(next ? { cgstSelected: false, sgstSelected: false } : {}),
+    };
+  }
+  if (option === 'cgst') {
+    const next = !prev.cgstSelected;
+    return {
+      ...prev,
+      cgstSelected: next,
+      ...(next ? { igstSelected: false } : {}),
+    };
+  }
+  if (option === 'sgst') {
+    const next = !prev.sgstSelected;
+    return {
+      ...prev,
+      sgstSelected: next,
+      ...(next ? { igstSelected: false } : {}),
+    };
+  }
+  return prev;
+}
+
+/**
+ * Format active GST heads for summary labels, e.g. " (IGST 18%)" or " (CGST 9% & SGST 9%)".
+ */
+export function formatGstSummary(record = {}, sameState = false) {
+  if (!record?.gstEnabled) return '';
+  const { igstSelected, cgstSelected, sgstSelected } = resolveGstSelection(record, sameState);
+  if (igstSelected) return ` (IGST ${record.igstPercent ?? 18}%)`;
+  const parts = [];
+  if (cgstSelected) parts.push(`CGST ${record.cgstPercent ?? 9}%`);
+  if (sgstSelected) parts.push(`SGST ${record.sgstPercent ?? 9}%`);
+  return parts.length ? ` (${parts.join(' & ')})` : '';
+}
+
+/**
+ * Split the tax on `subtotal` according to explicit GST selection or place-of-supply.
  * Returns amounts for all three heads (unused ones are 0) plus the total tax.
  */
-export function calcGst(subtotal, { gstEnabled, cgstPercent, sgstPercent, igstPercent } = {}, sameState) {
+export function calcGst(subtotal, data = {}, sameState) {
+  const { gstEnabled, cgstPercent, sgstPercent, igstPercent } = data || {};
   const base = Number(subtotal) || 0;
   const result = {
     sameState: !!sameState,
@@ -123,16 +211,20 @@ export function calcGst(subtotal, { gstEnabled, cgstPercent, sgstPercent, igstPe
   };
   if (!gstEnabled) return result;
 
-  if (sameState) {
-    const c = Number(cgstPercent) || 0;
-    const s = Number(sgstPercent) || 0;
-    result.cgstAmount = (base * c) / 100;
-    result.sgstAmount = (base * s) / 100;
-    result.taxPercent = c + s;
-  } else {
+  const { igstSelected, cgstSelected, sgstSelected } = resolveGstSelection(data, sameState);
+
+  if (igstSelected) {
     const i = Number(igstPercent) || 0;
     result.igstAmount = (base * i) / 100;
     result.taxPercent = i;
+    result.sameState = false;
+  } else {
+    const c = cgstSelected ? Number(cgstPercent) || 0 : 0;
+    const s = sgstSelected ? Number(sgstPercent) || 0 : 0;
+    result.cgstAmount = (base * c) / 100;
+    result.sgstAmount = (base * s) / 100;
+    result.taxPercent = c + s;
+    result.sameState = !!(cgstSelected || sgstSelected);
   }
   result.taxAmount = result.cgstAmount + result.sgstAmount + result.igstAmount;
   return result;

@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { getContacts, getProjects } from "../lib/salesApi";
 import { hasSalesPermission } from "../lib/permissions";
-import { isClientSameState } from "../../lib/gst";
+import { isClientSameState, resolveGstSelection } from "../../lib/gst";
 import { usePersistentState } from "../../lib/usePersistentState";
 import { useAutoRefresh } from "../../lib/useAutoRefresh";
 import { isProjectDone, projectStatusStyle } from "../../lib/projectStatus";
@@ -41,18 +41,16 @@ const formatProject = (project, managerMap = {}) => ({
     ? new Date(project.deadline).toISOString().split("T")[0]
     : "—",
   progress: project.progress ?? 0,
-  cgst:
-    project.gstEnabled && isClientSameState(project.client) && project.cgstPercent
-      ? `${project.cgstPercent}%`
-      : "—",
-  sgst:
-    project.gstEnabled && isClientSameState(project.client) && project.sgstPercent
-      ? `${project.sgstPercent}%`
-      : "—",
-  igst:
-    project.gstEnabled && !isClientSameState(project.client) && project.igstPercent
-      ? `${project.igstPercent}%`
-      : "—",
+  ...(() => {
+    const { igstSelected, cgstSelected, sgstSelected } = project.gstEnabled
+      ? resolveGstSelection(project, isClientSameState(project.client))
+      : { igstSelected: false, cgstSelected: false, sgstSelected: false };
+    return {
+      cgst: cgstSelected && project.cgstPercent ? `${project.cgstPercent}%` : "—",
+      sgst: sgstSelected && project.sgstPercent ? `${project.sgstPercent}%` : "—",
+      igst: igstSelected && project.igstPercent ? `${project.igstPercent}%` : "—",
+    };
+  })(),
 });
 
 const allColumns = [

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { MinusCircle, Plus, FolderGit2, Eye, Download } from 'lucide-react';
+import { MinusCircle, Plus, FolderGit2, Eye, Download, Upload } from 'lucide-react';
 import { getProject, getProjects, updateProject, uploadProjectFiles, deleteProjectFile, projectFileHref, projectFileDownloadHref } from '../../lib/projectApi';
 import { getClients } from '../../lib/clientApi';
 import { getContacts } from '../../lib/contactApi';
@@ -9,7 +9,7 @@ import { getTools } from '../../lib/toolApi';
 import { getSpecializations } from '../../lib/specializationApi';
 import { getUnits } from '../../lib/unitApi';
 import { getServices } from '../../lib/serviceApi';
-import { calcGst, isClientSameState } from '../../lib/gst';
+import { calcGst, formatGstSummary, isClientSameState, resolveGstSelection, toggleGstOption } from '../../lib/gst';
 import { sortAlpha } from '../../lib/sortOptions';
 import { useAutoRefresh } from '../../lib/useAutoRefresh';
 import { STATUS, isProjectDone, statusOptions } from '../../lib/projectStatus';
@@ -114,6 +114,12 @@ export default function SalesProjectView() {
     translationTool: '',
     subjectMatter: '',
     gstEnabled: false,
+    igstSelected: false,
+    cgstSelected: false,
+    sgstSelected: false,
+    cgstPercent: 9,
+    sgstPercent: 9,
+    igstPercent: 18,
     otherCharges: 0,
     otherChargesLabel: 'None',
     targets: [],
@@ -128,11 +134,16 @@ export default function SalesProjectView() {
   const pmNotesRef = useRef(null);
 
   useEffect(() => {
-    if (descriptionRef.current) {
-      descriptionRef.current.style.height = 'auto';
-      descriptionRef.current.style.height = `${Math.max(descriptionRef.current.scrollHeight, 100)}px`;
-    }
-  }, [formData.description]);
+    const syncHeight = () => {
+      if (descriptionRef.current) {
+        descriptionRef.current.style.height = 'auto';
+        descriptionRef.current.style.height = `${Math.max(descriptionRef.current.scrollHeight, 100)}px`;
+      }
+    };
+    syncHeight();
+    window.addEventListener('resize', syncHeight);
+    return () => window.removeEventListener('resize', syncHeight);
+  }, [formData.description, loading]);
 
   useEffect(() => {
     if (pmNotesRef.current) {
@@ -207,9 +218,10 @@ export default function SalesProjectView() {
           translationTool: projRes.translationTool || '',
           subjectMatter: projRes.subjectMatter || '',
           gstEnabled: Boolean(projRes.gstEnabled),
-          cgstPercent: projRes.cgstPercent ?? 9,
-          sgstPercent: projRes.sgstPercent ?? 9,
-          igstPercent: projRes.igstPercent ?? 18,
+          ...resolveGstSelection(projRes, isClientSameState(projRes.client)),
+          cgstPercent: 9,
+          sgstPercent: 9,
+          igstPercent: 18,
           otherCharges: projRes.otherCharges ?? 0,
           otherChargesLabel: projRes.otherChargesLabel || 'None',
           targets: normalizeTargets(projRes.targets),
@@ -279,6 +291,11 @@ export default function SalesProjectView() {
       if (field === 'isProgramGroup' && !value) {
         next.programName = '';
       }
+      if (field === 'gstEnabled' && !value) {
+        next.igstSelected = false;
+        next.cgstSelected = false;
+        next.sgstSelected = false;
+      }
       if (field === 'client') {
         const clientObj = clients.find((c) => c._id === value);
         const newCurrency = clientObj?.currency || 'INR';
@@ -294,6 +311,10 @@ export default function SalesProjectView() {
       }
       return next;
     });
+  };
+
+  const handleGstOptionToggle = (option) => {
+    setFormData((prev) => toggleGstOption(prev, option));
   };
 
   const selectedClient = clients.find((c) => c._id === formData.client);
@@ -448,21 +469,24 @@ export default function SalesProjectView() {
     const busy = uploadingFiles[field];
     return (
       <div className="flex flex-col md:flex-row md:items-start gap-4">
-        <span className="w-32 shrink-0 font-bold text-slate-700 pt-2">{label}</span>
-        <div className="flex-1 space-y-2">
+        <span className="w-32 shrink-0 text-[13px] font-semibold text-slate-600 pt-2.5">{label}</span>
+        <div className="flex-1 flex flex-col gap-2">
           {files.map((file, idx) => (
-            <div key={`${file.url || file.name}-${idx}`} className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded text-sm">
+            <div key={`${file.url || file.name}-${idx}`} className="flex items-center gap-2">
               {file.url ? (
                 <a
                   href={projectFileHref(file.url)}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex-1 truncate text-indigo-600 hover:underline"
+                  className="flex-1 min-w-0 truncate px-3 py-2 border border-slate-200 rounded-lg text-[13px] bg-slate-50 text-indigo-600 hover:underline"
                 >
                   {file.name}
                 </a>
               ) : (
-                <span className="flex-1 truncate text-slate-500" title="Uploaded before file storage existed — re-upload to attach the actual file">
+                <span
+                  className="flex-1 min-w-0 truncate px-3 py-2 border border-slate-200 rounded-lg text-[13px] bg-slate-50 text-slate-500"
+                  title="Uploaded before file storage existed — re-upload to attach the actual file"
+                >
                   {file.name} (no file attached)
                 </span>
               )}
@@ -472,7 +496,7 @@ export default function SalesProjectView() {
                     href={projectFileHref(file.url)}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-8 h-8 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 hover:text-indigo-600 flex items-center justify-center transition-colors shadow-2xs"
+                    className="w-8 h-8 rounded-lg bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] flex items-center justify-center shrink-0 transition-colors"
                     title={`View ${file.name || 'file'}`}
                   >
                     <Eye className="w-4 h-4" />
@@ -480,7 +504,7 @@ export default function SalesProjectView() {
                   <a
                     href={projectFileDownloadHref(file.url, file.name)}
                     download={file.name || 'download'}
-                    className="w-8 h-8 rounded border border-slate-300 bg-white hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 flex items-center justify-center transition-colors shadow-2xs"
+                    className="w-8 h-8 rounded-lg bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] flex items-center justify-center shrink-0 transition-colors"
                     title={`Download ${file.name || 'file'}`}
                   >
                     <Download className="w-4 h-4" />
@@ -491,7 +515,7 @@ export default function SalesProjectView() {
                 type="button"
                 onClick={() => handleFileRemove(field, idx)}
                 disabled={busy}
-                className="w-8 h-8 rounded border border-slate-300 bg-white hover:bg-rose-50 text-rose-600 font-bold flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-[#fef2f2] hover:bg-[#fee2e2] text-rose-500 flex items-center justify-center shrink-0 disabled:opacity-30 cursor-pointer transition-colors"
                 title="Remove file"
               >
                 <MinusCircle className="w-4 h-4" />
@@ -499,9 +523,17 @@ export default function SalesProjectView() {
             </div>
           ))}
 
-          <label className={`inline-flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded border border-dashed border-slate-300 text-sm ${busy ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-indigo-50 text-indigo-600'}`} title={busy ? 'Uploading...' : 'Add file(s)'} aria-label={busy ? 'Uploading...' : 'Add file(s)'}>
-            <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">{busy ? 'Uploading...' : 'Add file(s)'}</span>
+          <label
+            className={`flex items-center gap-2 ${busy ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+            title={busy ? 'Uploading...' : 'Add file(s)'}
+            aria-label={busy ? 'Uploading...' : 'Add file(s)'}
+          >
+            <span className="flex-1 px-3 py-2.5 border border-slate-200 rounded-lg text-[13px] bg-slate-50/70 text-slate-600 hover:border-indigo-300 transition-colors">
+              {busy ? 'Uploading...' : 'Add file(s)...'}
+            </span>
+            <span className="w-8 h-8 rounded-lg bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] flex items-center justify-center shrink-0 transition-colors">
+              <Upload className="w-4 h-4" />
+            </span>
             <input
               type="file"
               multiple
@@ -513,9 +545,6 @@ export default function SalesProjectView() {
               }}
             />
           </label>
-          {!files.length && !busy && (
-            <p className="text-xs text-slate-400 m-0">No files uploaded yet.</p>
-          )}
         </div>
       </div>
     );
@@ -801,41 +830,39 @@ export default function SalesProjectView() {
               </label>
             </div>
             {formData.gstEnabled && (
-              <div className="flex items-center gap-4 mt-2">
-                {sameState ? (
+              <div className="flex flex-wrap items-center gap-4 mt-2">
+                {!(formData.cgstSelected && formData.sgstSelected) && (
+                  <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(formData.igstSelected)}
+                      onChange={() => handleGstOptionToggle('igst')}
+                      className="w-4 h-4 accent-indigo-600 cursor-pointer"
+                    />
+                    <span>IGST (18%)</span>
+                  </label>
+                )}
+                {!formData.igstSelected && (
                   <>
-                    <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
-                      CGST (%):
+                    <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
                       <input
-                        type="number"
-                        min="0"
-                        value={formData.cgstPercent}
-                        onChange={(e) => handleInputChange('cgstPercent', e.target.value)}
-                        className="w-16 px-2 py-1 border border-slate-300 rounded text-center"
+                        type="checkbox"
+                        checked={Boolean(formData.cgstSelected)}
+                        onChange={() => handleGstOptionToggle('cgst')}
+                        className="w-4 h-4 accent-indigo-600 cursor-pointer"
                       />
+                      <span>CGST (9%)</span>
                     </label>
-                    <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
-                      SGST (%):
+                    <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
                       <input
-                        type="number"
-                        min="0"
-                        value={formData.sgstPercent}
-                        onChange={(e) => handleInputChange('sgstPercent', e.target.value)}
-                        className="w-16 px-2 py-1 border border-slate-300 rounded text-center"
+                        type="checkbox"
+                        checked={Boolean(formData.sgstSelected)}
+                        onChange={() => handleGstOptionToggle('sgst')}
+                        className="w-4 h-4 accent-indigo-600 cursor-pointer"
                       />
+                      <span>SGST (9%)</span>
                     </label>
                   </>
-                ) : (
-                  <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
-                    IGST (%):
-                    <input
-                      type="number"
-                      min="0"
-                      value={formData.igstPercent}
-                      onChange={(e) => handleInputChange('igstPercent', e.target.value)}
-                      className="w-16 px-2 py-1 border border-slate-300 rounded text-center"
-                    />
-                  </label>
                 )}
               </div>
             )}
@@ -850,7 +877,7 @@ export default function SalesProjectView() {
                 </tr>
                 <tr>
                   <td className="border border-slate-300 bg-slate-50 px-4 py-2 font-bold text-slate-700">
-                    Tax {formData.gstEnabled ? (sameState ? `(CGST - ${formData.cgstPercent}% & SGST - ${formData.sgstPercent}%)` : `(IGST - ${formData.igstPercent}%)`) : ''}
+                    Tax{formatGstSummary(formData, sameState)}
                   </td>
                   <td className="border border-slate-300 px-4 py-2 text-right font-semibold">
                     {formData.gstEnabled ? taxAmount.toFixed(2) : '0.00'}
@@ -894,7 +921,6 @@ export default function SalesProjectView() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-xl font-bold text-slate-800">Upload files</h3>
-              <p className="text-sm font-medium text-slate-500">For Translation</p>
             </div>
             <button
               type="button"
@@ -970,186 +996,189 @@ export default function SalesProjectView() {
   };
 
   const renderCompanyContent = () => {
-    return (
-      <div className="space-y-5 animate-in fade-in duration-500">
+    const fieldWrap = 'w-full lg:inline-block lg:w-[49.9%] lg:px-3.5 align-top space-y-2 mb-4 text-sm';
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 w-full py-4">
-          <div className="space-y-2">
-            <label className="block text-sm font-bold text-slate-700">Project ID</label>
-            <input
-              type="text"
-              value={formData.projectId || ''}
-              onChange={(e) => handleInputChange('projectId', e.target.value)}
-              placeholder="e.g. PT25260050"
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 font-semibold"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-bold text-slate-700">Project Code</label>
-            <input
-              type="text"
-              value={formData.projectCode}
-              onChange={(e) => handleInputChange('projectCode', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-bold text-slate-700">Status</label>
-            <select
-              value={formData.projectStatus}
-              onChange={(e) => handleInputChange('projectStatus', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
-            >
-              {statusOptions(formData.projectStatus).map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-            {project.pmDelivered && !isProjectDone(project.projectStatus) && (
-              <p className="m-0 text-xs font-medium text-emerald-700">
-                The PM has sent the files. Deliver them, then set this to Delivered to Client.
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-bold text-slate-700">Client</label>
-            <select
-              value={formData.client}
-              onChange={(e) => handleInputChange('client', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
-            >
-              <option value="">Select Client</option>
-              {clients.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-            </select>
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-bold text-slate-700">Client Contact</label>
-            <select
-              value={formData.clientContact}
-              onChange={(e) => handleInputChange('clientContact', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
-            >
-              <option value="">Select Contact</option>
-              {contacts.map(c => <option key={c._id} value={c._id}>{c.firstName} {c.lastName}</option>)}
-            </select>
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-bold text-slate-700">Start Date</label>
-            <input
-              type="date"
-              value={formData.startDate ? formData.startDate.slice(0, 10) : ''}
-              onChange={(e) => handleInputChange('startDate', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="block text-sm font-bold text-slate-700">Due Date</label>
-              <input
-                type="date"
-                value={formData.dueDate ? formData.dueDate.slice(0, 10) : ''}
-                onChange={(e) => handleInputChange('dueDate', e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-bold text-slate-700">Due Time</label>
-              <div className="flex gap-2">
-                <input
-                  type="time"
-                  value={formData.dueTime || ''}
-                  onChange={(e) => handleInputChange('dueTime', e.target.value)}
-                  className="flex-1 min-w-0 px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
-                />
-                <select
-                  value={formData.dueTimeZone || 'IST'}
-                  onChange={(e) => handleInputChange('dueTimeZone', e.target.value)}
-                  className="w-[84px] px-2 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
-                  aria-label="Due time zone"
-                >
-                  <option value="IST">IST</option>
-                  <option value="EST">EST</option>
-                </select>
-              </div>
-            </div>
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-bold text-slate-700">Client PO</label>
-            <input
-              type="text"
-              value={formData.clientPO}
-              onChange={(e) => handleInputChange('clientPO', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-bold text-slate-700">Client Project Code</label>
-            <input
-              type="text"
-              value={formData.clientProjectCode}
-              onChange={(e) => handleInputChange('clientProjectCode', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
-          <div className="space-y-2 md:col-span-2 w-full">
-            <label className="block text-sm font-bold text-slate-700">Description</label>
-            <textarea
-              ref={descriptionRef}
-              rows={4}
-              placeholder="Enter project description..."
-              value={formData.description}
-              onChange={(e) => {
-                handleInputChange('description', e.target.value);
-                e.target.style.height = 'auto';
-                e.target.style.height = `${Math.max(e.target.scrollHeight, 100)}px`;
-              }}
-              className="w-full min-h-[100px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 resize-y overflow-hidden"
-            />
-          </div>
-          <div className="space-y-3 md:col-span-2">
-            <label className="block text-sm font-bold text-slate-700">Program/Project Group</label>
-            <div className="flex items-center gap-6">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="isProgramGroup"
-                  checked={formData.isProgramGroup === true}
-                  onChange={() => handleInputChange('isProgramGroup', true)}
-                  className="w-5 h-5 accent-indigo-600"
-                />
-                <span>Yes</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="isProgramGroup"
-                  checked={formData.isProgramGroup === false}
-                  onChange={() => handleInputChange('isProgramGroup', false)}
-                  className="w-5 h-5 accent-indigo-600"
-                />
-                <span>No</span>
-              </label>
-            </div>
-          </div>
-          {formData.isProgramGroup && (
-            <div className="space-y-2 md:col-span-2">
-              <label className="block text-sm font-bold text-slate-700">
-                Program Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                list="sales-program-name-list"
-                required
-                placeholder="Select or enter program name"
-                value={formData.programName}
-                onChange={(e) => handleInputChange('programName', e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
-              />
-              <datalist id="sales-program-name-list">
-                {programNames.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-            </div>
+    return (
+      <div className="animate-in fade-in duration-500 py-4 lg:-mx-3.5 lg:text-[0px] after:content-[''] after:block after:clear-both">
+        {/* Left — Instruction Box (auto-sized to text; fields sit beside it on right and 2-per-row below it) */}
+        <div className="w-full lg:float-left lg:w-1/2 lg:px-3.5 mb-4 space-y-2 text-sm">
+          <label className="block text-sm font-bold text-slate-700" htmlFor="sales-view-instruction">
+            Instruction
+          </label>
+          <textarea
+            id="sales-view-instruction"
+            ref={descriptionRef}
+            rows={3}
+            placeholder="Enter project instruction..."
+            value={formData.description}
+            onChange={(e) => {
+              handleInputChange('description', e.target.value);
+              e.target.style.height = 'auto';
+              e.target.style.height = `${Math.max(e.target.scrollHeight, 100)}px`;
+            }}
+            className="w-full min-h-[100px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 resize-y overflow-hidden"
+          />
+        </div>
+
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Project ID</label>
+          <input
+            type="text"
+            value={formData.projectId || ''}
+            onChange={(e) => handleInputChange('projectId', e.target.value)}
+            placeholder="e.g. PT25260050"
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 font-semibold"
+          />
+        </div>
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Project Code</label>
+          <input
+            type="text"
+            value={formData.projectCode}
+            onChange={(e) => handleInputChange('projectCode', e.target.value)}
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Status</label>
+          <select
+            value={formData.projectStatus}
+            onChange={(e) => handleInputChange('projectStatus', e.target.value)}
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+          >
+            {statusOptions(formData.projectStatus).map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          {project.pmDelivered && !isProjectDone(project.projectStatus) && (
+            <p className="m-0 text-xs font-medium text-emerald-700">
+              The PM has sent the files. Deliver them, then set this to Delivered to Client.
+            </p>
           )}
         </div>
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Client</label>
+          <select
+            value={formData.client}
+            onChange={(e) => handleInputChange('client', e.target.value)}
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+          >
+            <option value="">Select Client</option>
+            {clients.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+          </select>
+        </div>
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Client Contact</label>
+          <select
+            value={formData.clientContact}
+            onChange={(e) => handleInputChange('clientContact', e.target.value)}
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+          >
+            <option value="">Select Contact</option>
+            {contacts.map(c => <option key={c._id} value={c._id}>{c.firstName} {c.lastName}</option>)}
+          </select>
+        </div>
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Start Date</label>
+          <input
+            type="date"
+            value={formData.startDate ? formData.startDate.slice(0, 10) : ''}
+            onChange={(e) => handleInputChange('startDate', e.target.value)}
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Due Date</label>
+          <input
+            type="date"
+            value={formData.dueDate ? formData.dueDate.slice(0, 10) : ''}
+            onChange={(e) => handleInputChange('dueDate', e.target.value)}
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Due Time</label>
+          <div className="flex gap-2">
+            <input
+              type="time"
+              value={formData.dueTime || ''}
+              onChange={(e) => handleInputChange('dueTime', e.target.value)}
+              className="flex-1 min-w-0 px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
+            />
+            <select
+              value={formData.dueTimeZone || 'IST'}
+              onChange={(e) => handleInputChange('dueTimeZone', e.target.value)}
+              className="w-[84px] px-2 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
+              aria-label="Due time zone"
+            >
+              <option value="IST">IST</option>
+              <option value="EST">EST</option>
+            </select>
+          </div>
+        </div>
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Client PO#</label>
+          <input
+            type="text"
+            value={formData.clientPO}
+            onChange={(e) => handleInputChange('clientPO', e.target.value)}
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Client Project Code (CPC)</label>
+          <input
+            type="text"
+            value={formData.clientProjectCode}
+            onChange={(e) => handleInputChange('clientProjectCode', e.target.value)}
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+        {/* Program / Project Group */}
+        <div className={fieldWrap}>
+          <label className="block text-sm font-bold text-slate-700">Program / Project Group</label>
+          <div className="flex items-center gap-6 py-1.5">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="isProgramGroup"
+                checked={formData.isProgramGroup === true}
+                onChange={() => handleInputChange('isProgramGroup', true)}
+                className="w-5 h-5 accent-indigo-600"
+              />
+              <span>Yes</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="isProgramGroup"
+                checked={formData.isProgramGroup === false}
+                onChange={() => handleInputChange('isProgramGroup', false)}
+                className="w-5 h-5 accent-indigo-600"
+              />
+              <span>No</span>
+            </label>
+          </div>
+        </div>
+        {formData.isProgramGroup && (
+          <div className={fieldWrap}>
+            <label className="block text-sm font-bold text-slate-700">
+              Program Name <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              list="sales-program-name-list"
+              required
+              placeholder="Select or enter program name"
+              value={formData.programName}
+              onChange={(e) => handleInputChange('programName', e.target.value)}
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
+            />
+            <datalist id="sales-program-name-list">
+              {programNames.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+        )}
       </div>
     );
   };

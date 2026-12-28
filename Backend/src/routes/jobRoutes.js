@@ -123,6 +123,8 @@ async function syncProjectVendorStatus(job, action) {
                 v.status = job.vendorStatus;
               } else if (action === "reject") {
                 v.status = "Rejected";
+              } else if (action === "sync") {
+                v.status = job.vendorStatus;
               }
               modified = true;
             } else if (action === "accept" && (v.status === "Pending" || !v.status)) {
@@ -390,8 +392,14 @@ router.put("/:id", async (req, res, next) => {
         reviewedAt: null,
         cancelledAt: null,
         acceptedAt: null,
+        feesApprovedAt: null,
+        feesApprovedBy: "",
+        rejectionReason: "",
+        deliveredFiles: updates.deliveredFiles ?? [],
+        deliveredLinks: updates.deliveredLinks ?? [],
         pmFeedback: updates.pmFeedback ?? "",
       });
+      if (!updates.status && job.status === "Cancelled") updates.status = "Issued";
     }
 
     // Offering the work (to a new vendor, or again) needs an approved rate. Other
@@ -426,6 +434,10 @@ router.put("/:id", async (req, res, next) => {
     // Trigger sequential file transfer if task is completed or approved
     if (job.vendorStatus === "Completed" || updates.vendorStatus === "Completed" || updates.vendorStatus === "Accepted" || updates.vendorStatus === "Approved" || updates.deliveredFiles) {
       await transferDeliverablesToNextTask(job, updates.deliveredFiles);
+    }
+
+    if (updates.vendorStatus) {
+      await syncProjectVendorStatus(job, "sync");
     }
 
     res.json(job);
