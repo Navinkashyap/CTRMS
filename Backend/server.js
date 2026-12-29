@@ -58,7 +58,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = Number(process.env.PORT) || 5001;
+const PORT = Number(process.env.PORT) || 5000;
 const MONGODB_URI = process.env.MONGODB_URI;
 
 // CORS is open to every origin. `origin: true` reflects the request's Origin
@@ -149,6 +149,17 @@ app.use("/api/vms/vendor", vmsVendorRoutes);
 app.use("/api/vms/vm", vmsVMRoutes);
 app.use("/api/vms/vendor-invoices", vendorInvoiceRoutes);
 app.use("/api/vms/accounts", vmsAccountsRoutes);
+
+// ─── SiteAdmin (built React app) ───────────────────────────────────────────
+const siteAdminDir = path.join(__dirname, "public");
+app.use("/siteadmin", express.static(siteAdminDir));
+app.get("/siteadmin/*", (_req, res) => {
+  res.sendFile(path.join(siteAdminDir, "index.html"));
+});
+// Redirect bare root to /siteadmin for convenience
+app.get("/", (_req, res) => {
+  res.redirect("/siteadmin");
+});
 
 app.use((err, _req, res, _next) => {
   console.error(err);
