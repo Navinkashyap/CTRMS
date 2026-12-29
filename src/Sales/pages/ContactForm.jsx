@@ -22,7 +22,6 @@ import { getDesignations } from "../../lib/designationApi";
 import { countryCodes } from "../../lib/countryCodes";
 import TypeSelectionDropdown from "../../components/TypeSelectionDropdown";
 import { resolveDepartmentForDesignation } from "../../lib/designationUtils";
-import { resolveLocationFromMasters } from "../../lib/locationData";
 import { useCascadingLocation } from "../lib/useCascadingLocation";
 
 const isActive = (item) => item?.status !== "Inactive";
@@ -260,33 +259,11 @@ const ContactForm = () => {
       if (paramClientId && list.length && !isEdit) {
         const found = list.find((c) => c._id === paramClientId);
         if (found) {
-          const resolved = found.country
-            ? resolveLocationFromMasters(
-                {
-                  country: found.country,
-                  state: found.state,
-                  city: found.city,
-                  zip: found.zip || found.zipCode,
-                },
-                activeMasters
-              )
-            : {
-                country: "",
-                state: found.state || "",
-                city: found.city || "",
-                zip: found.zip || found.zipCode || "",
-              };
-
           setForm((prev) => ({
             ...prev,
             clientId: found._id,
             company: found.name,
             clientCode: found.membershipCode || "",
-            address: found.address || prev.address || "",
-            country: resolved.country,
-            state: resolved.state,
-            city: resolved.city,
-            zip: resolved.zip,
           }));
         }
       }
@@ -354,33 +331,12 @@ const ContactForm = () => {
   const handleClientChange = (e) => {
     const clientId = e.target.value;
     const client = clients.find((c) => c._id === clientId);
-    const resolved = client?.country
-      ? resolveLocationFromMasters(
-          {
-            country: client.country,
-            state: client.state,
-            city: client.city,
-            zip: client.zip || client.zipCode,
-          },
-          locationMasters
-        )
-      : {
-          country: "",
-          state: client?.state || "",
-          city: client?.city || "",
-          zip: client?.zip || client?.zipCode || "",
-        };
 
     setForm((prev) => ({
       ...prev,
       clientId,
       company: client?.name || "",
       clientCode: client?.membershipCode || "",
-      address: client?.address || prev.address || "",
-      country: resolved.country,
-      state: resolved.state,
-      city: resolved.city,
-      zip: resolved.zip,
     }));
   };
 

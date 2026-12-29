@@ -162,6 +162,15 @@ export function toggleGstOption(prev, option) {
       ...(next ? { cgstSelected: false, sgstSelected: false } : {}),
     };
   }
+  if (option === 'cgst_sgst') {
+    const next = !(prev.cgstSelected && prev.sgstSelected);
+    return {
+      ...prev,
+      cgstSelected: next,
+      sgstSelected: next,
+      ...(next ? { igstSelected: false } : {}),
+    };
+  }
   if (option === 'cgst') {
     const next = !prev.cgstSelected;
     return {

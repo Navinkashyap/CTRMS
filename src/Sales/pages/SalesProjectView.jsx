@@ -845,7 +845,7 @@ export default function SalesProjectView() {
               </label>
             </div>
             {formData.gstEnabled && (
-              <div className="flex flex-wrap items-center gap-4 mt-2">
+              <div className="flex flex-col items-start gap-2.5 mt-2">
                 {!(formData.cgstSelected && formData.sgstSelected) && (
                   <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
                     <input
@@ -858,26 +858,15 @@ export default function SalesProjectView() {
                   </label>
                 )}
                 {!formData.igstSelected && (
-                  <>
-                    <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(formData.cgstSelected)}
-                        onChange={() => handleGstOptionToggle('cgst')}
-                        className="w-4 h-4 accent-indigo-600 cursor-pointer"
-                      />
-                      <span>CGST (9%)</span>
-                    </label>
-                    <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(formData.sgstSelected)}
-                        onChange={() => handleGstOptionToggle('sgst')}
-                        className="w-4 h-4 accent-indigo-600 cursor-pointer"
-                      />
-                      <span>SGST (9%)</span>
-                    </label>
-                  </>
+                  <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(formData.cgstSelected && formData.sgstSelected)}
+                      onChange={() => handleGstOptionToggle('cgst_sgst')}
+                      className="w-4 h-4 accent-indigo-600 cursor-pointer"
+                    />
+                    <span>CGST (9%) &amp; SGST (9%)</span>
+                  </label>
                 )}
               </div>
             )}

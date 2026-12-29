@@ -1170,30 +1170,19 @@ export default function AddProject() {
                           onChange={() => handleGstOptionToggle('igst')}
                           className="ap-checkbox"
                         />
-                        <span>IGST (18%)</span>
+                        <span>IGST (18%) Interstate</span>
                       </label>
                     )}
                     {!formData.igstSelected && (
-                      <>
-                        <label className="ap-gst-check-label">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(formData.cgstSelected)}
-                            onChange={() => handleGstOptionToggle('cgst')}
-                            className="ap-checkbox"
-                          />
-                          <span>CGST (9%)</span>
-                        </label>
-                        <label className="ap-gst-check-label">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(formData.sgstSelected)}
-                            onChange={() => handleGstOptionToggle('sgst')}
-                            className="ap-checkbox"
-                          />
-                          <span>SGST (9%)</span>
-                        </label>
-                      </>
+                      <label className="ap-gst-check-label">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formData.cgstSelected && formData.sgstSelected)}
+                          onChange={() => handleGstOptionToggle('cgst_sgst')}
+                          className="ap-checkbox"
+                        />
+                        <span>CGST (9%) &amp; SGST (9%) Intrastate</span>
+                      </label>
                     )}
                   </div>
                 )}
@@ -1709,7 +1698,7 @@ export default function AddProject() {
         }
         .ap-billing-left { flex: 0 0 auto; }
         .ap-billing-right { flex: 0 0 auto; min-width: 300px; }
-        .ap-gst-inputs { display: flex; align-items: center; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+        .ap-gst-inputs { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; }
         .ap-gst-option {
           display: inline-flex;
           align-items: center;
