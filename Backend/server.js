@@ -72,14 +72,33 @@ app.use(
 app.use(express.json());
 
 const uploadDir = path.join(__dirname, "uploads");
-if (!fs.existsSync(uploadDir)) {
+try {
   fs.mkdirSync(uploadDir, { recursive: true });
+} catch (error) {
+  // Uploads go to S3; this folder only serves older files.
+  console.error("Could not create uploads folder:", error.message);
 }
 
 app.use("/uploads", express.static(uploadDir));
 
+// Why the database is unavailable, if it is. Only the error name is exposed
+// publicly; the full error goes to the server log.
+let dbError = null;
+const isDbConnected = () => mongoose.connection.readyState === 1;
+
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, message: "Server is running" });
+  res.json({
+    ok: true,
+    message: "Server is running",
+    database: isDbConnected() ? "connected" : "disconnected",
+    ...(isDbConnected() || !dbError ? {} : { databaseError: dbError }),
+  });
+});
+
+// Answer clearly instead of letting requests hang while the database is down.
+app.use("/api", (_req, res, next) => {
+  if (isDbConnected()) return next();
+  return res.status(503).json({ message: "Database is not connected. Please try again shortly." });
 });
 
 app.use("/api/files", fileRoutes);
@@ -165,30 +184,48 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-const startServer = async () => {
-  if (!MONGODB_URI) {
-    throw new Error("MONGODB_URI is missing in Backend/.env");
+const DB_RETRY_MS = 5000;
+
+const connectDatabase = async () => {
+  try {
+    await mongoose.connect(MONGODB_URI, {
+      dbName: process.env.MONGODB_DB_NAME || "sadminperfectras",
+    });
+    dbError = null;
+  } catch (error) {
+    dbError = error.name;
+    console.error(`Could not connect to MongoDB, retrying in ${DB_RETRY_MS / 1000}s:`, error);
+    setTimeout(connectDatabase, DB_RETRY_MS);
+    return;
   }
 
-  // Monitor connection events
-  mongoose.connection.on("connecting", () => console.log("Connecting to MongoDB..."));
-  mongoose.connection.on("connected", () => console.log("MongoDB connected successfully"));
-  mongoose.connection.on("error", (err) => console.error("MongoDB connection error:", err));
-  mongoose.connection.on("disconnected", () => console.log("MongoDB disconnected"));
-
-  await mongoose.connect(MONGODB_URI, {
-    dbName: process.env.MONGODB_DB_NAME || "sadminperfectras",
-  });
-
   // Keep Language and Mother Tongue masters in step (only ever adds missing rows).
-  await backfillLanguageMasters();
-
-  app.listen(PORT, () => {
-    console.log(`Backend running on http://localhost:${PORT}`);
-  });
+  try {
+    await backfillLanguageMasters();
+  } catch (error) {
+    console.error("Language master backfill failed:", error);
+  }
 };
 
-startServer().catch((error) => {
+// Monitor connection events
+mongoose.connection.on("connecting", () => console.log("Connecting to MongoDB..."));
+mongoose.connection.on("connected", () => console.log("MongoDB connected successfully"));
+mongoose.connection.on("error", (err) => console.error("MongoDB connection error:", err));
+mongoose.connection.on("disconnected", () => console.log("MongoDB disconnected"));
+
+// Listen first, so a database problem never shows up as a 502 from the proxy.
+const server = app.listen(PORT, () => {
+  console.log(`Backend running on http://localhost:${PORT}`);
+});
+
+server.on("error", (error) => {
   console.error("Failed to start backend", error);
   process.exit(1);
 });
+
+if (MONGODB_URI) {
+  connectDatabase();
+} else {
+  dbError = "MONGODB_URI missing";
+  console.error("MONGODB_URI is missing in Backend/.env");
+}
