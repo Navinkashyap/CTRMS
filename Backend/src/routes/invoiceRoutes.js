@@ -3,6 +3,7 @@ import Invoice, { nextInvoiceNumber } from "../models/Invoice.js";
 import Client from "../models/Client.js";
 import { isSameState, calcGst } from "../utils/gst.js";
 import { invoiceProjectIds, syncProjectsFromInvoices } from "../utils/clientStatusSync.js";
+import { currentInvoiceMaster, INVOICE_MASTER_FIELDS } from "../utils/invoiceMaster.js";
 
 const router = express.Router();
 
@@ -101,7 +102,18 @@ router.get("/:id", async (req, res) => {
 // Create invoice
 router.post("/", async (req, res) => {
   try {
-    const body = await applyGstSplit(sanitizeInvoiceBody(req.body));
+    const rawBody = sanitizeInvoiceBody(req.body);
+    const master = await currentInvoiceMaster();
+    for (const field of INVOICE_MASTER_FIELDS) {
+      if (rawBody[field] === undefined) {
+        rawBody[field] = master[field];
+      }
+    }
+    if (rawBody.bankGSTIN === undefined && master.fromGSTIN !== undefined) {
+      rawBody.bankGSTIN = master.fromGSTIN;
+    }
+
+    const body = await applyGstSplit(rawBody);
 
     // A number typed by the user is kept as it is. Without one, the next serial
     // is issued here: a number previewed on the client may be stale by now.

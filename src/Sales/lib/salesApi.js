@@ -35,6 +35,7 @@ export const deleteContact = async (id) => (await salesApi.delete(`/contacts/${i
 export const getProjects = async (params = {}) => (await salesApi.get("/projects", { params })).data;
 export const getProject = async (id) => (await salesApi.get(`/projects/${id}`)).data;
 export const createProject = async (payload) => (await salesApi.post("/projects", payload)).data;
+export const deleteProject = async (id) => (await salesApi.delete(`/projects/${id}`)).data;
 
 export const uploadProjectFiles = async (id, filesByField) => {
   const form = new FormData();

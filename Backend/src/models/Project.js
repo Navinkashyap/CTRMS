@@ -82,6 +82,7 @@ const ProjectSchema = new mongoose.Schema(
     workingFiles: { type: [mongoose.Schema.Types.Mixed], default: [] },
     completedFiles: { type: [mongoose.Schema.Types.Mixed], default: [] },
     deliveredFiles: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    clientPOFiles: { type: [mongoose.Schema.Types.Mixed], default: [] },
 
     // ViewProject - Remark Tab
     remark: { type: String, trim: true },

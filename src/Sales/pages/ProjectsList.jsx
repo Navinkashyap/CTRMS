@@ -15,10 +15,11 @@ import {
   Plus,
   Search,
   Settings,
+  Trash2,
   User,
   X,
 } from "lucide-react";
-import { getContacts, getProjects } from "../lib/salesApi";
+import { deleteProject, getContacts, getProjects } from "../lib/salesApi";
 import { hasSalesPermission } from "../lib/permissions";
 import { isClientSameState, resolveGstSelection } from "../../lib/gst";
 import { usePersistentState } from "../../lib/usePersistentState";
@@ -74,6 +75,9 @@ export default function ProjectsList() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [searchQuery, setSearchQuery] = usePersistentState("sales.projects.search", "", {
+    session: true,
+  });
+  const [projectCategory, setProjectCategory] = usePersistentState("sales.projects.category", "In Progress", {
     session: true,
   });
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
@@ -157,17 +161,37 @@ export default function ProjectsList() {
     setSortConfig({ key: direction ? key : null, direction: direction || "asc" });
   };
 
+  const isCompletedProject = (project) =>
+    isProjectDone(project.status) || /^completed$/i.test(project.status || "");
+
+  const activeCategory = projectCategory === "Completed" ? "Completed" : "In Progress";
+
+  const categoryCounts = useMemo(() => {
+    let inProgress = 0;
+    let completed = 0;
+    projects.forEach((p) => {
+      if (isCompletedProject(p)) completed += 1;
+      else inProgress += 1;
+    });
+    return { inProgress, completed };
+  }, [projects]);
+
   const filteredProjects = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    let result = projects.filter(
-      (project) =>
+    let result = projects.filter((project) => {
+      const matchesCategory = activeCategory === "Completed"
+        ? isCompletedProject(project)
+        : !isCompletedProject(project);
+      if (!matchesCategory) return false;
+      return (
         !query ||
         (project.projectName || "").toLowerCase().includes(query) ||
         (project.client || "").toLowerCase().includes(query) ||
         (project.service || "").toLowerCase().includes(query) ||
         (project.projectId || "").toLowerCase().includes(query) ||
         (project.projectCode || "").toLowerCase().includes(query)
-    );
+      );
+    });
 
     if (sortConfig.key) {
       result = [...result].sort((a, b) => {
@@ -190,7 +214,7 @@ export default function ProjectsList() {
     }
 
     return result;
-  }, [projects, searchQuery, sortConfig]);
+  }, [projects, searchQuery, sortConfig, activeCategory]);
 
   const handleView = (project) => {
     navigate(`/sales/projects/view/${project.id}`, { state: { project } });
@@ -198,6 +222,16 @@ export default function ProjectsList() {
 
   const handleAdd = () => {
     navigate("/sales/projects/create");
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this project?")) return;
+    try {
+      await deleteProject(id);
+      setProjects((prev) => prev.filter((p) => p.id !== id));
+    } catch (error) {
+      alert(error.response?.data?.message || "Failed to delete project.");
+    }
   };
 
   const toggleActionMenu = (e, projectId) => {
@@ -208,10 +242,12 @@ export default function ProjectsList() {
     }
     const rect = e.currentTarget.getBoundingClientRect();
     const menuWidth = 176;
-    const menuHeight = 110;
+    const menuHeight = 160;
     const openUpwards = window.innerHeight - rect.bottom < menuHeight + 12;
     setMenuPos({
-      top: openUpwards ? rect.top - menuHeight - 6 : rect.bottom + 6,
+      openUpwards,
+      top: rect.bottom + 6,
+      bottom: window.innerHeight - rect.top + 6,
       left: Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth)),
     });
     setActiveMenuId(projectId);
@@ -338,7 +374,29 @@ export default function ProjectsList() {
         )}
 
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative">
-          <div className="overflow-auto max-h-[calc(100vh-190px)] custom-scrollbarThin">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Filter by category">
+              {[
+                ["In Progress", categoryCounts.inProgress],
+                ["Completed", categoryCounts.completed],
+              ].map(([category, count]) => (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={activeCategory === category}
+                  onClick={() => setProjectCategory(category)}
+                  className={`rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                    activeCategory === category ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
+                  }`}
+                >
+                  {category}
+                  <span className="ml-1.5 tabular-nums font-medium text-slate-400">{count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="overflow-auto max-h-[calc(100vh-240px)] custom-scrollbarThin">
             <table className="w-full text-left text-sm border-collapse min-w-[900px]">
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
@@ -379,7 +437,9 @@ export default function ProjectsList() {
                     <td colSpan={visibleColumns.length + 2} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <Search className="w-12 h-12 text-slate-200" />
-                        <p className="font-medium text-slate-500">No projects found matching your search.</p>
+                        <p className="font-medium text-slate-500">
+                          {searchQuery ? "No projects found matching your search." : `No ${activeCategory.toLowerCase()} projects found.`}
+                        </p>
                       </div>
                     </td>
                   </tr>
@@ -541,7 +601,11 @@ export default function ProjectsList() {
                             menuPos &&
                             createPortal(
                               <div
-                                style={{ position: "fixed", top: `${menuPos.top}px`, left: `${menuPos.left}px` }}
+                                style={{
+                                  position: "fixed",
+                                  ...(menuPos.openUpwards ? { bottom: `${menuPos.bottom}px` } : { top: `${menuPos.top}px` }),
+                                  left: `${menuPos.left}px`,
+                                }}
                                 onClick={(e) => e.stopPropagation()}
                                 className="w-44 bg-white rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] border border-slate-100 py-2 z-[9999]"
                               >
@@ -563,6 +627,20 @@ export default function ProjectsList() {
                                     <Eye className="w-4 h-4" />
                                   </div>
                                   View Project
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    handleDelete(project.id);
+                                    setActiveMenuId(null);
+                                  }}
+                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-all group/item cursor-pointer"
+                                >
+                                  <div className="w-8 h-8 rounded-lg bg-rose-50 group-hover/item:bg-white flex items-center justify-center transition-colors">
+                                    <Trash2 className="w-4 h-4" />
+                                  </div>
+                                  Delete
                                 </button>
                               </div>,
                               document.body

@@ -24,45 +24,41 @@ import { useRowSelection } from '../lib/useRowSelection';
 import { usePersistentState } from '../lib/usePersistentState';
 
 const allColumns = [
-  { id: 'domain', label: 'Domain' },
-  { id: 'status', label: 'Status' },
-  { id: 'membership', label: 'Membership' },
-  { id: 'name', label: 'Name' },
-  { id: 'website', label: 'Website' },
-  { id: 'email', label: 'Email' },
-  { id: 'phone', label: 'Phone' },
-  { id: 'city', label: 'City' },
-  { id: 'country', label: 'Country' },
-  { id: 'registrationDate', label: 'Date of Registration' },
-  { id: 'currency', label: 'Currency' },
-  { id: 'createdBy', label: 'Added By' },
-];
-
-const DEFAULT_VISIBLE_COLUMNS = ['domain', 'status', 'membership', 'name', 'website', 'email', 'phone', 'city', 'country', 'registrationDate'];
-
-// Starting widths (px); a width the user has dragged takes priority.
-const COLUMN_WIDTHS = {
-  name: 320, membershipCode: 130, domain: 180, status: 140, membership: 180, website: 230, email: 250,
-  phone: 170, address: 260, city: 140, country: 150, currency: 110, registrationDate: 170, createdBy: 170,
-};
-
-// Table order (users can still drag columns). Name and Client Code lead.
-const TABLE_COLUMNS = [
   { id: 'name', label: 'Name' },
   { id: 'membershipCode', label: 'Client Code' },
   { id: 'domain', label: 'Domain' },
   { id: 'status', label: 'Status' },
   { id: 'membership', label: 'Membership' },
   { id: 'website', label: 'Website' },
+  { id: 'portal', label: 'Portal' },
   { id: 'email', label: 'Email' },
   { id: 'phone', label: 'Phone' },
   { id: 'address', label: 'Address' },
   { id: 'city', label: 'City' },
+  { id: 'state', label: 'State' },
+  { id: 'zip', label: 'Zip Code' },
   { id: 'country', label: 'Country' },
   { id: 'currency', label: 'Currency' },
+  { id: 'gstIn', label: 'GSTIN' },
+  { id: 'vat', label: 'VAT Number' },
+  { id: 'billingEmail', label: 'Bill to: Email' },
+  { id: 'billingNotes', label: 'Billing Note' },
   { id: 'registrationDate', label: 'Date of Registration' },
   { id: 'createdBy', label: 'Added By' },
+  { id: 'notes', label: 'Note' },
 ];
+
+const DEFAULT_VISIBLE_COLUMNS = ['name', 'membershipCode', 'domain', 'status', 'membership', 'website', 'email', 'phone', 'city', 'country', 'registrationDate'];
+
+// Starting widths (px); a width the user has dragged takes priority.
+const COLUMN_WIDTHS = {
+  name: 320, membershipCode: 130, domain: 180, status: 140, membership: 180, website: 230, portal: 220, email: 250,
+  phone: 170, address: 260, city: 140, state: 140, zip: 120, country: 150, currency: 110, gstIn: 170, vat: 170,
+  billingEmail: 240, billingNotes: 240, registrationDate: 170, createdBy: 170, notes: 240,
+};
+
+// Table order (users can still drag columns). Name and Client Code lead.
+const TABLE_COLUMNS = allColumns;
 
 const statusStyle = (status) => {
   if (['Active', 'Client'].includes(status)) return { pill: 'text-emerald-800 bg-emerald-50', dot: 'bg-emerald-500' };
@@ -96,11 +92,21 @@ export default function ClientList() {
     const savedColumns = localStorage.getItem('clientListVisibleColumns');
     if (savedColumns) {
       try {
-        return JSON.parse(savedColumns);
+        const parsed = JSON.parse(savedColumns);
+        if (Array.isArray(parsed)) {
+          if (!localStorage.getItem('clientListColumnsMigratedV2')) {
+            localStorage.setItem('clientListColumnsMigratedV2', '1');
+            const migrated = parsed.includes('membershipCode') ? parsed : ['membershipCode', ...parsed];
+            localStorage.setItem('clientListVisibleColumns', JSON.stringify(migrated));
+            return migrated;
+          }
+          return parsed;
+        }
       } catch {
         return DEFAULT_VISIBLE_COLUMNS;
       }
     }
+    localStorage.setItem('clientListColumnsMigratedV2', '1');
     return DEFAULT_VISIBLE_COLUMNS;
   });
   const [tempVisibleColumns, setTempVisibleColumns] = useState(visibleColumns);
@@ -287,12 +293,13 @@ export default function ClientList() {
 
   const applyColumnSettings = () => {
     setVisibleColumns(tempVisibleColumns);
+    localStorage.setItem('clientListColumnsMigratedV2', '1');
     localStorage.setItem('clientListVisibleColumns', JSON.stringify(tempVisibleColumns));
     setIsSettingsModalOpen(false);
   };
 
-  const widthOf = (id) => colWidths[id] || COLUMN_WIDTHS[id];
-  const columns = TABLE_COLUMNS.filter((c) => c.id === 'membershipCode' || visibleColumns.includes(c.id));
+  const widthOf = (id) => colWidths[id] || COLUMN_WIDTHS[id] || 160;
+  const columns = TABLE_COLUMNS.filter((c) => visibleColumns.includes(c.id));
   // 48px select box + 72px action column
   const tableWidth = columns.reduce((sum, c) => sum + widthOf(c.id), 120);
 
@@ -388,10 +395,26 @@ export default function ClientList() {
             {client.website.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
           </a>
         ) : EMPTY;
+      case 'portal':
+        return client.portal ? (
+          /^https?:\/\//i.test(client.portal) ? (
+            <a href={client.portal} target="_blank" rel="noreferrer" title={client.portal} className="text-indigo-700 hover:underline">
+              {client.portal.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
+            </a>
+          ) : (
+            <span title={client.portal}>{client.portal}</span>
+          )
+        ) : EMPTY;
       case 'email':
         return client.email ? (
           <a href={`mailto:${client.email}`} title={client.email} className="hover:text-indigo-700 hover:underline">
             {client.email}
+          </a>
+        ) : EMPTY;
+      case 'billingEmail':
+        return client.billingEmail ? (
+          <a href={`mailto:${client.billingEmail}`} title={client.billingEmail} className="hover:text-indigo-700 hover:underline">
+            {client.billingEmail}
           </a>
         ) : EMPTY;
       case 'phone':
@@ -610,7 +633,7 @@ export default function ClientList() {
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/40" onClick={() => setIsSettingsModalOpen(false)} />
 
-          <div role="dialog" aria-modal="true" aria-label="Choose columns" className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-label="Choose columns" className="relative w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <h2 className="text-base font-bold">Choose columns</h2>
               <button onClick={() => setIsSettingsModalOpen(false)} aria-label="Close" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">

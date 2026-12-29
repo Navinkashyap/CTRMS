@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   FolderGit2,
@@ -94,9 +95,11 @@ export default function ProjectsList() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [searchQuery, setSearchQuery] = usePersistentState('ProjectsList.search', '', { session: true });
+  const [projectCategory, setProjectCategory] = usePersistentState('ProjectsList.category', 'In Progress', { session: true });
   const [isSettingsModalOpen, setIsSettingsModalOpen] =
     useState(false);
   const [activeMenuId, setActiveMenuId] = useState(null);
+  const [menuPos, setMenuPos] = useState(null);
 
   const [visibleColumns, setVisibleColumns] = usePersistentState('ProjectsList.columns.v2', initialColumns);
 
@@ -154,6 +157,17 @@ export default function ProjectsList() {
   }, []);
 
   useEffect(() => {
+    if (!activeMenuId) return;
+    const close = () => setActiveMenuId(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [activeMenuId]);
+
+  useEffect(() => {
     const loadMasters = async () => {
       try {
         const [clientsData, servicesData, contactsData] = await Promise.all([
@@ -193,16 +207,36 @@ export default function ProjectsList() {
     setSortConfig({ key: direction ? key : null, direction: direction || 'asc' });
   };
 
+  const isCompletedProject = (project) =>
+    isProjectDone(project.status) || /^completed$/i.test(project.status || '');
+
+  const activeCategory = projectCategory === 'Completed' ? 'Completed' : 'In Progress';
+
+  const categoryCounts = React.useMemo(() => {
+    let inProgress = 0;
+    let completed = 0;
+    projects.forEach((p) => {
+      if (isCompletedProject(p)) completed += 1;
+      else inProgress += 1;
+    });
+    return { inProgress, completed };
+  }, [projects]);
+
   const filteredProjects = React.useMemo(() => {
     const query = searchQuery.toLowerCase();
-    let result = projects.filter(
-      (project) =>
+    let result = projects.filter((project) => {
+      const matchesCategory = activeCategory === 'Completed'
+        ? isCompletedProject(project)
+        : !isCompletedProject(project);
+      if (!matchesCategory) return false;
+      return (
         (project.projectName || '').toLowerCase().includes(query) ||
         (project.client || '').toLowerCase().includes(query) ||
         (project.clientPO || '').toLowerCase().includes(query) ||
         (project.service || '').toLowerCase().includes(query) ||
         (project.projectId || '').toLowerCase().includes(query)
-    );
+      );
+    });
 
     if (sortConfig.key) {
       result = [...result].sort((a, b) => {
@@ -222,7 +256,7 @@ export default function ProjectsList() {
     }
 
     return result;
-  }, [projects, searchQuery, sortConfig]);
+  }, [projects, searchQuery, sortConfig, activeCategory]);
 
   const handleDelete = async (id) => {
     if (
@@ -252,6 +286,25 @@ export default function ProjectsList() {
     navigate(`/projects/view-project/${project.id}`, {
       state: { project },
     });
+  };
+
+  const toggleActionMenu = (e, projectId) => {
+    e.stopPropagation();
+    if (activeMenuId === projectId) {
+      setActiveMenuId(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 176;
+    const estimatedHeight = 160;
+    const openUpwards = window.innerHeight - rect.bottom < estimatedHeight + 12;
+    setMenuPos({
+      openUpwards,
+      top: rect.bottom + 6,
+      bottom: window.innerHeight - rect.top + 6,
+      left: Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth)),
+    });
+    setActiveMenuId(projectId);
   };
 
   const canShowOverrideOption = (project) =>
@@ -415,8 +468,29 @@ export default function ProjectsList() {
         )}
 
         <div className="bg-white border border-slate-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden relative">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Filter by category">
+              {[
+                ['In Progress', categoryCounts.inProgress],
+                ['Completed', categoryCounts.completed],
+              ].map(([category, count]) => (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={activeCategory === category}
+                  onClick={() => setProjectCategory(category)}
+                  className={`rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                    activeCategory === category ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {category}
+                  <span className="ml-1.5 tabular-nums font-medium text-slate-400">{count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <div className="overflow-auto max-h-[calc(100vh-260px)] custom-scrollbarThin">
+          <div className="overflow-auto max-h-[calc(100vh-300px)] custom-scrollbarThin">
             <table className="w-full text-left text-sm border-collapse min-w-[900px]">
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
@@ -454,7 +528,9 @@ export default function ProjectsList() {
                     <td colSpan={visibleColumns.length + 2} className="px-8 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-slate-600 space-y-3">
                         <Search className="w-12 h-12 text-slate-200" />
-                        <p className="font-medium text-slate-500">No projects found matching your search.</p>
+                        <p className="font-medium text-slate-500">
+                          {searchQuery ? 'No projects found matching your search.' : `No ${activeCategory.toLowerCase()} projects found.`}
+                        </p>
                       </div>
                     </td>
                   </tr>
@@ -617,8 +693,9 @@ export default function ProjectsList() {
                     <td className="px-6 py-4 text-center bg-white group-hover:bg-slate-50 transition-colors border-l border-slate-100">
                       <div className="relative flex justify-center" onClick={(e) => e.stopPropagation()}>
                         <button
-                          onClick={() => setActiveMenuId(activeMenuId === project.id ? null : project.id)}
-                          className={`p-2 rounded-xl transition-all ${activeMenuId === project.id
+                          type="button"
+                          onClick={(e) => toggleActionMenu(e, project.id)}
+                          className={`p-2 rounded-xl transition-all cursor-pointer ${activeMenuId === project.id
                             ? 'bg-indigo-50 text-indigo-600 shadow-inner'
                             : 'hover:bg-slate-100 text-slate-400 hover:text-slate-600'
                             }`}
@@ -626,39 +703,52 @@ export default function ProjectsList() {
                           <MoreVertical className="w-5 h-5" />
                         </button>
 
-                        {activeMenuId === project.id && (
-                          <div className="absolute right-0 top-full mt-2 w-44 bg-white rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] border border-slate-100 py-2 z-30">
-                            <div className="px-4 py-1.5 mb-1 border-b border-slate-50">
-                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Actions</p>
-                            </div>
-
-                            <button
-                              onClick={() => {
-                                handleEdit(project);
-                                setActiveMenuId(null);
+                        {activeMenuId === project.id &&
+                          menuPos &&
+                          createPortal(
+                            <div
+                              style={{
+                                position: 'fixed',
+                                ...(menuPos.openUpwards ? { bottom: `${menuPos.bottom}px` } : { top: `${menuPos.top}px` }),
+                                left: `${menuPos.left}px`,
                               }}
-                              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition-all group/item"
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-44 bg-white rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] border border-slate-100 py-2 z-[9999]"
                             >
-                              <div className="w-8 h-8 rounded-lg bg-slate-50 group-hover/item:bg-white flex items-center justify-center transition-colors">
-                                <Pencil className="w-4 h-4" />
+                              <div className="px-4 py-1.5 mb-1 border-b border-slate-50">
+                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Actions</p>
                               </div>
-                              Edit Project
-                            </button>
 
-                            <button
-                              onClick={() => {
-                                handleDelete(project.id);
-                                setActiveMenuId(null);
-                              }}
-                              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-all group/item"
-                            >
-                              <div className="w-8 h-8 rounded-lg bg-rose-50 group-hover/item:bg-white flex items-center justify-center transition-colors">
-                                <Trash2 className="w-4 h-4" />
-                              </div>
-                              Delete
-                            </button>
-                          </div>
-                        )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleEdit(project);
+                                  setActiveMenuId(null);
+                                }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition-all group/item cursor-pointer"
+                              >
+                                <div className="w-8 h-8 rounded-lg bg-slate-50 group-hover/item:bg-white flex items-center justify-center transition-colors">
+                                  <Pencil className="w-4 h-4" />
+                                </div>
+                                Edit Project
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleDelete(project.id);
+                                  setActiveMenuId(null);
+                                }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-all group/item cursor-pointer"
+                              >
+                                <div className="w-8 h-8 rounded-lg bg-rose-50 group-hover/item:bg-white flex items-center justify-center transition-colors">
+                                  <Trash2 className="w-4 h-4" />
+                                </div>
+                                Delete
+                              </button>
+                            </div>,
+                            document.body
+                          )}
                       </div>
                     </td>
                   </tr>

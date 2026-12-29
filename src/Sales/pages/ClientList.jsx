@@ -27,50 +27,45 @@ import { usePersistentState } from "../../lib/usePersistentState";
 import { useColumnOrder } from "../lib/useColumnOrder";
 
 const allColumns = [
+  { id: "name", label: "Name" },
+  { id: "membershipCode", label: "Client Code" },
   { id: "domain", label: "Domain" },
   { id: "status", label: "Status" },
   { id: "membership", label: "Membership" },
-  { id: "name", label: "Name" },
   { id: "website", label: "Website" },
+  { id: "portal", label: "Portal" },
   { id: "email", label: "Email" },
   { id: "phone", label: "Phone" },
   { id: "address", label: "Address" },
   { id: "city", label: "City" },
+  { id: "state", label: "State" },
+  { id: "zip", label: "Zip Code" },
   { id: "country", label: "Country" },
-  { id: "registrationDate", label: "Date of Registration" },
   { id: "currency", label: "Currency" },
+  { id: "gstIn", label: "GSTIN" },
+  { id: "vat", label: "VAT Number" },
+  { id: "billingEmail", label: "Bill to: Email" },
+  { id: "billingNotes", label: "Billing Note" },
+  { id: "registrationDate", label: "Date of Registration" },
   { id: "createdBy", label: "Added By" },
+  { id: "notes", label: "Note" },
 ];
 
 const DEFAULT_VISIBLE_COLUMNS = [
-  "domain",
-  "status",
-  "membership",
   "name",
-  "website",
-  "email",
-  "phone",
-  "city",
-  "country",
-  "registrationDate",
-];
-
-const DEFAULT_COLUMN_ORDER = [
   "membershipCode",
   "domain",
   "status",
   "membership",
-  "name",
   "website",
   "email",
   "phone",
-  "address",
   "city",
   "country",
-  "currency",
   "registrationDate",
-  "createdBy",
 ];
+
+const DEFAULT_COLUMN_ORDER = allColumns.map((c) => c.id);
 
 const COLUMN_WIDTHS = {
   name: 320,
@@ -79,20 +74,25 @@ const COLUMN_WIDTHS = {
   status: 140,
   membership: 180,
   website: 230,
+  portal: 220,
   email: 250,
   phone: 170,
   address: 260,
   city: 140,
+  state: 140,
+  zip: 120,
   country: 150,
   currency: 110,
+  gstIn: 170,
+  vat: 170,
+  billingEmail: 240,
+  billingNotes: 240,
   registrationDate: 170,
   createdBy: 170,
+  notes: 240,
 };
 
-const COLUMN_LABELS = {
-  membershipCode: "Client Code",
-  ...Object.fromEntries(allColumns.map((c) => [c.id, c.label])),
-};
+const COLUMN_LABELS = Object.fromEntries(allColumns.map((c) => [c.id, c.label]));
 
 const statusStyle = (status) => {
   if (["Active", "Client"].includes(status)) return { pill: "text-emerald-800 bg-emerald-50", dot: "bg-emerald-500" };
@@ -133,11 +133,21 @@ export default function ClientList() {
     const savedColumns = localStorage.getItem("salesClientListVisibleColumns");
     if (savedColumns) {
       try {
-        return JSON.parse(savedColumns);
+        const parsed = JSON.parse(savedColumns);
+        if (Array.isArray(parsed)) {
+          if (!localStorage.getItem("salesClientListColumnsMigratedV2")) {
+            localStorage.setItem("salesClientListColumnsMigratedV2", "1");
+            const migrated = parsed.includes("membershipCode") ? parsed : ["membershipCode", ...parsed];
+            localStorage.setItem("salesClientListVisibleColumns", JSON.stringify(migrated));
+            return migrated;
+          }
+          return parsed;
+        }
       } catch {
         return DEFAULT_VISIBLE_COLUMNS;
       }
     }
+    localStorage.setItem("salesClientListColumnsMigratedV2", "1");
     return DEFAULT_VISIBLE_COLUMNS;
   });
   const [tempVisibleColumns, setTempVisibleColumns] = useState(visibleColumns);
@@ -150,7 +160,7 @@ export default function ClientList() {
   );
 
   const orderedVisibleColumns = useMemo(
-    () => columnOrder.filter((id) => id === "membershipCode" || visibleColumns.includes(id)),
+    () => columnOrder.filter((id) => visibleColumns.includes(id)),
     [columnOrder, visibleColumns]
   );
 
@@ -326,6 +336,7 @@ export default function ClientList() {
 
   const applyColumnSettings = () => {
     setVisibleColumns(tempVisibleColumns);
+    localStorage.setItem("salesClientListColumnsMigratedV2", "1");
     localStorage.setItem("salesClientListVisibleColumns", JSON.stringify(tempVisibleColumns));
     setIsSettingsModalOpen(false);
   };
@@ -425,10 +436,26 @@ export default function ClientList() {
             {client.website.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
           </a>
         ) : EMPTY;
+      case "portal":
+        return client.portal ? (
+          /^https?:\/\//i.test(client.portal) ? (
+            <a href={client.portal} target="_blank" rel="noreferrer" title={client.portal} className="text-indigo-700 hover:underline">
+              {client.portal.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
+            </a>
+          ) : (
+            <span title={client.portal}>{client.portal}</span>
+          )
+        ) : EMPTY;
       case "email":
         return client.email ? (
           <a href={`mailto:${client.email}`} title={client.email} className="hover:text-indigo-700 hover:underline">
             {client.email}
+          </a>
+        ) : EMPTY;
+      case "billingEmail":
+        return client.billingEmail ? (
+          <a href={`mailto:${client.billingEmail}`} title={client.billingEmail} className="hover:text-indigo-700 hover:underline">
+            {client.billingEmail}
           </a>
         ) : EMPTY;
       case "phone": {
@@ -661,7 +688,7 @@ export default function ClientList() {
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/40" onClick={() => setIsSettingsModalOpen(false)} />
 
-          <div role="dialog" aria-modal="true" aria-label="Choose columns" className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-label="Choose columns" className="relative w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <h2 className="text-base font-bold">Choose columns</h2>
               <button

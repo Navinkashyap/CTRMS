@@ -521,6 +521,20 @@ router.post(
   }
 );
 
+router.delete("/projects/:id", requireAuth, requirePermission("projects", "view"), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ message: "Project not found" });
+    }
+    const project = await Project.findByIdAndDelete(id);
+    if (!project) return res.status(404).json({ message: "Project not found" });
+    res.json({ message: "Project deleted successfully" });
+  } catch (error) {
+    next(error);
+  }
+});
+
 /* ------------------------------------------------------------------ */
 /*  Masters — read-only lists the Create Project form needs            */
 /* ------------------------------------------------------------------ */

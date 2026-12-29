@@ -19,6 +19,7 @@ import Department from "./pages/Department";
 import Designation from "./pages/Designation";
 import Unit from "./pages/Unit";
 import PayDuration from "./pages/PayDuration";
+import InvoiceMaster from "./pages/invoicem";
 import RoleAction from "./pages/RoleAction";
 import Action from "./pages/Action";
 import MangerRole from "./pages/MangerRole";
@@ -148,6 +149,13 @@ const App = () => {
           <Route path="master/designation" element={<Designation />} />
           <Route path="master/unit" element={<Unit />} />
           <Route path="master/pay-duration" element={<PayDuration />} />
+          <Route path="master/invoice" element={<InvoiceMaster />} />
+          <Route path="master/invoice-master" element={<InvoiceMaster />} />
+          <Route path="master/invoicem" element={<InvoiceMaster />} />
+          <Route path="master/invoicem.jsx" element={<InvoiceMaster />} />
+          <Route path="invoicem" element={<InvoiceMaster />} />
+          <Route path="invoicem.jsx" element={<InvoiceMaster />} />
+          <Route path="invoice-master" element={<InvoiceMaster />} />
 
           <Route path="roles/manage-role" element={<MangerRole />} />
 
@@ -177,6 +185,8 @@ const App = () => {
             <Route index element={<InvoiceList />} />
             <Route path="add-invoice" element={<AddInvoice />} />
             <Route path="view-invoice/:id" element={<ViewInvoice />} />
+            <Route path="master" element={<InvoiceMaster />} />
+            <Route path="invoicem" element={<InvoiceMaster />} />
           </Route>
           <Route path="report" element={<Reports />} />
           <Route path="report/clients/:status" element={<ReportClients />} />

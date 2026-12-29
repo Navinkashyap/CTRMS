@@ -128,6 +128,7 @@ export default function ViewProject() {
     referenceFiles: [],
     workingFiles: [],
     completedFiles: [],
+    clientPOFiles: [],
     remark: '',
     pmNotes: ''
   });
@@ -229,6 +230,7 @@ export default function ViewProject() {
           targets: normalizeTargets(projRes.targets),
           referenceFiles: projRes.referenceFiles || [],
           workingFiles: projRes.workingFiles || [],
+          clientPOFiles: projRes.clientPOFiles || [],
           completedFiles: (Array.isArray(projRes.completedFiles) && projRes.completedFiles.length > 0)
             ? projRes.completedFiles
             : (Array.isArray(projRes.deliveredFiles) && projRes.deliveredFiles.length > 0)
@@ -274,6 +276,10 @@ export default function ViewProject() {
   );
 
   const handleUpdate = async () => {
+    if (!formData.clientPOFiles || formData.clientPOFiles.length === 0) {
+      alert('Please upload Client-PO.');
+      return;
+    }
     if (formData.isProgramGroup && !formData.programName) {
       alert('Please select a program name.');
       return;
@@ -348,6 +354,7 @@ export default function ViewProject() {
       ...prev,
       referenceFiles: updated.referenceFiles || [],
       workingFiles: updated.workingFiles || [],
+      clientPOFiles: updated.clientPOFiles || [],
       completedFiles: (updated.completedFiles && updated.completedFiles.length > 0 ? updated.completedFiles : (updated.deliveredFiles && updated.deliveredFiles.length > 0 ? updated.deliveredFiles : prev.completedFiles)) || [],
     }));
 
@@ -466,72 +473,72 @@ export default function ViewProject() {
     });
   };
 
-  const renderFileField = (label, field) => {
+  const renderInlineFileList = (field, placeholder = 'Add file(s)...', { showPicker = true } = {}) => {
     const files = formData[field] || [];
     const busy = uploadingFiles[field];
+    if (!showPicker && files.length === 0) return null;
     return (
-      <div className="flex flex-col md:flex-row md:items-start gap-4">
-        <span className="w-32 shrink-0 text-[13px] font-semibold text-slate-600 pt-2.5">{label}</span>
-        <div className="flex-1 flex flex-col gap-2">
-          {files.map((file, idx) => (
-            <div key={`${file.url || file.name}-${idx}`} className="flex items-center gap-2">
-              {file.url ? (
+      <div className="flex-1 flex flex-col gap-2">
+        {files.map((file, idx) => (
+          <div key={`${file.url || file.name}-${idx}`} className="flex items-center gap-2">
+            {file.url ? (
+              <a
+                href={projectFileHref(file.url)}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 min-w-0 truncate px-3 py-2 border border-slate-200 rounded-lg text-[13px] bg-slate-50 text-indigo-600 hover:underline"
+              >
+                {file.name}
+              </a>
+            ) : (
+              <span
+                className="flex-1 min-w-0 truncate px-3 py-2 border border-slate-200 rounded-lg text-[13px] bg-slate-50 text-slate-500"
+                title="Uploaded before file storage existed — re-upload to attach the actual file"
+              >
+                {file.name} (no file attached)
+              </span>
+            )}
+            {file.url && (
+              <>
                 <a
                   href={projectFileHref(file.url)}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex-1 min-w-0 truncate px-3 py-2 border border-slate-200 rounded-lg text-[13px] bg-slate-50 text-indigo-600 hover:underline"
+                  className="w-8 h-8 rounded-lg bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] flex items-center justify-center shrink-0 transition-colors"
+                  title={`View ${file.name || 'file'}`}
                 >
-                  {file.name}
+                  <Eye className="w-4 h-4" />
                 </a>
-              ) : (
-                <span
-                  className="flex-1 min-w-0 truncate px-3 py-2 border border-slate-200 rounded-lg text-[13px] bg-slate-50 text-slate-500"
-                  title="Uploaded before file storage existed — re-upload to attach the actual file"
+                <a
+                  href={projectFileDownloadHref(file.url, file.name)}
+                  download={file.name || 'download'}
+                  className="w-8 h-8 rounded-lg bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] flex items-center justify-center shrink-0 transition-colors"
+                  title={`Download ${file.name || 'file'}`}
                 >
-                  {file.name} (no file attached)
-                </span>
-              )}
-              {file.url && (
-                <>
-                  <a
-                    href={projectFileHref(file.url)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-8 h-8 rounded-lg bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] flex items-center justify-center shrink-0 transition-colors"
-                    title={`View ${file.name || 'file'}`}
-                  >
-                    <Eye className="w-4 h-4" />
-                  </a>
-                  <a
-                    href={projectFileDownloadHref(file.url, file.name)}
-                    download={file.name || 'download'}
-                    className="w-8 h-8 rounded-lg bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] flex items-center justify-center shrink-0 transition-colors"
-                    title={`Download ${file.name || 'file'}`}
-                  >
-                    <Download className="w-4 h-4" />
-                  </a>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => handleFileRemove(field, idx)}
-                disabled={busy}
-                className="w-8 h-8 rounded-lg bg-[#fef2f2] hover:bg-[#fee2e2] text-rose-500 flex items-center justify-center shrink-0 disabled:opacity-30 cursor-pointer transition-colors"
-                title="Remove file"
-              >
-                <MinusCircle className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
+                  <Download className="w-4 h-4" />
+                </a>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => handleFileRemove(field, idx)}
+              disabled={busy}
+              className="w-8 h-8 rounded-lg bg-[#fef2f2] hover:bg-[#fee2e2] text-rose-500 flex items-center justify-center shrink-0 disabled:opacity-30 cursor-pointer transition-colors"
+              title="Remove file"
+            >
+              <MinusCircle className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
 
+        {showPicker && (
           <label
             className={`flex items-center gap-2 ${busy ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-            title={busy ? 'Uploading...' : 'Add file(s)'}
-            aria-label={busy ? 'Uploading...' : 'Add file(s)'}
+            title={busy ? 'Uploading...' : placeholder}
+            aria-label={busy ? 'Uploading...' : placeholder}
           >
             <span className="flex-1 px-3 py-2.5 border border-slate-200 rounded-lg text-[13px] bg-slate-50/70 text-slate-600 hover:border-indigo-300 transition-colors">
-              {busy ? 'Uploading...' : 'Add file(s)...'}
+              {busy ? 'Uploading...' : placeholder}
             </span>
             <span className="w-8 h-8 rounded-lg bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] flex items-center justify-center shrink-0 transition-colors">
               <Upload className="w-4 h-4" />
@@ -547,10 +554,17 @@ export default function ViewProject() {
               }}
             />
           </label>
-        </div>
+        )}
       </div>
     );
   };
+
+  const renderFileField = (label, field) => (
+    <div className="flex flex-col md:flex-row md:items-start gap-4">
+      <span className="w-32 shrink-0 text-[13px] font-semibold text-slate-600 pt-2.5">{label}</span>
+      {renderInlineFileList(field)}
+    </div>
+  );
 
   const preparePayload = () => ({
     ...formData,
@@ -559,6 +573,7 @@ export default function ViewProject() {
     referenceFiles: undefined,
     workingFiles: undefined,
     completedFiles: undefined,
+    clientPOFiles: undefined,
     // Sent only when changed here, so saving an open form can't undo a change the
     // PM or an invoice made meanwhile.
     projectStatus: formData.projectStatus === project?.projectStatus ? undefined : formData.projectStatus,
@@ -1118,13 +1133,38 @@ export default function ViewProject() {
           </div>
         </div>
         <div className={fieldWrap}>
-          <label className="block text-sm font-bold text-slate-700">Client PO#</label>
-          <input
-            type="text"
-            value={formData.clientPO}
-            onChange={(e) => handleInputChange('clientPO', e.target.value)}
-            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
-          />
+          <label className="block text-sm font-bold text-slate-700">
+            Client PO# / Client-PO <span className="text-red-500">*</span>
+          </label>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={formData.clientPO}
+                onChange={(e) => handleInputChange('clientPO', e.target.value)}
+                placeholder="e.g. PO#12345"
+                className="flex-1 min-w-0 px-3 py-2 text-sm bg-white border border-slate-200 rounded-md shadow-sm focus:ring-2 focus:ring-indigo-500/20"
+              />
+              <label
+                className={`h-[38px] px-3 rounded-md bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] border border-indigo-200/70 flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 transition-colors ${uploadingFiles.clientPOFiles ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                title="Upload Client-PO *"
+              >
+                <Upload className="w-4 h-4" />
+                <span>{uploadingFiles.clientPOFiles ? 'Uploading...' : 'Client-PO'}</span>
+                <input
+                  type="file"
+                  multiple
+                  className="hidden"
+                  disabled={uploadingFiles.clientPOFiles}
+                  onChange={(e) => {
+                    handleFileUpload('clientPOFiles', e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            {renderInlineFileList('clientPOFiles', '', { showPicker: false })}
+          </div>
         </div>
         <div className={fieldWrap}>
           <label className="block text-sm font-bold text-slate-700">Client Project Code (CPC)</label>

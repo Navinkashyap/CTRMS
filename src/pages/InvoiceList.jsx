@@ -10,7 +10,8 @@ import {
   Trash2,
   ArrowUpDown,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Settings
 } from 'lucide-react';
 import { getInvoices, deleteInvoice } from '../lib/invoiceApi';
 import { getProjects } from '../lib/projectApi';
@@ -177,7 +178,17 @@ export default function InvoiceList() {
               </p>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('/master/invoice')}
+                aria-label="Invoice Master"
+                title="Invoice Master"
+                className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-2xl text-sm font-semibold shadow-xs transition-all cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-indigo-600" />
+                <span className="hidden sm:inline">Invoice Master</span>
+              </button>
               <button
                 onClick={() => navigate('/invoice/add-invoice')}
                 aria-label="Create Invoice"

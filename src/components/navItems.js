@@ -38,6 +38,7 @@ export const navItems = [
       { label: "Designation", to: "/master/designation" },
       { label: "District", to: "/master/district" },
       { label: "Domain", to: "/master/type" },
+      { label: "Invoice Master", to: "/master/invoice" },
       { label: "Language", to: "/master/language" },
       { label: "Membership", to: "/master/membership" },
       { label: "Mother Tongue", to: "/master/mother-tongue" },

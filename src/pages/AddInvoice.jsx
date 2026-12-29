@@ -4,6 +4,7 @@ import { ArrowLeft, Plus, MinusCircle, Save } from 'lucide-react';
 import { getClients } from '../lib/clientApi';
 import { getProjects } from '../lib/projectApi';
 import { createInvoice, updateInvoice, getInvoice, getNextInvoiceNumber } from '../lib/invoiceApi';
+import { getInvoiceMaster } from '../lib/invoiceMasterApi';
 import { isSameState, calcGst } from '../lib/gst';
 import { sortAlpha } from '../lib/sortOptions';
 import { INVOICE_LABELS } from '../lib/projectStatus';
@@ -140,9 +141,38 @@ export default function AddInvoice() {
     const fetchAll = async () => {
       try {
         setLoading(true);
-        const [clientsRes, projectsRes] = await Promise.all([getClients(), getProjects()]);
+        const [clientsRes, projectsRes, invoiceMasterRes] = await Promise.all([
+          getClients(),
+          getProjects(),
+          getInvoiceMaster().catch(() => null),
+        ]);
         setClients(sortAlpha(clientsRes, (c) => c.name));
         setProjects(projectsRes);
+
+        const masterFrom = invoiceMasterRes ? {
+          fromCompany: invoiceMasterRes.fromCompany ?? DEFAULT_FROM.fromCompany,
+          fromAddress: invoiceMasterRes.fromAddress ?? DEFAULT_FROM.fromAddress,
+          fromPhone: invoiceMasterRes.fromPhone ?? DEFAULT_FROM.fromPhone,
+          fromEmail: invoiceMasterRes.fromEmail ?? DEFAULT_FROM.fromEmail,
+          fromWebsite: invoiceMasterRes.fromWebsite ?? DEFAULT_FROM.fromWebsite,
+          fromGSTIN: invoiceMasterRes.fromGSTIN ?? DEFAULT_FROM.fromGSTIN,
+        } : DEFAULT_FROM;
+
+        const masterBank = invoiceMasterRes ? {
+          paypalEmail: invoiceMasterRes.paypalEmail ?? DEFAULT_BANK.paypalEmail,
+          bankGSTIN: invoiceMasterRes.fromGSTIN ?? DEFAULT_BANK.bankGSTIN,
+          sacCode: DEFAULT_BANK.sacCode,
+          panNo: invoiceMasterRes.panNo ?? DEFAULT_BANK.panNo,
+          accountHolderName: invoiceMasterRes.accountHolderName ?? DEFAULT_BANK.accountHolderName,
+          accountNumber: invoiceMasterRes.accountNumber ?? DEFAULT_BANK.accountNumber,
+          bankName: invoiceMasterRes.bankName ?? DEFAULT_BANK.bankName,
+          branchAddress: invoiceMasterRes.branchAddress ?? DEFAULT_BANK.branchAddress,
+          ifscCode: invoiceMasterRes.ifscCode ?? DEFAULT_BANK.ifscCode,
+          swiftCode: invoiceMasterRes.swiftCode ?? DEFAULT_BANK.swiftCode,
+          micrCode: invoiceMasterRes.micrCode ?? DEFAULT_BANK.micrCode,
+          accountType: invoiceMasterRes.accountType ?? DEFAULT_BANK.accountType,
+          payoneerEmail: invoiceMasterRes.payoneerEmail ?? DEFAULT_BANK.payoneerEmail,
+        } : DEFAULT_BANK;
 
         if (isEditMode) {
           const inv = await getInvoice(editId);
@@ -150,12 +180,12 @@ export default function AddInvoice() {
             invoiceNumber: inv.invoiceNumber || '',
             invoiceDate: inv.invoiceDate ? inv.invoiceDate.split('T')[0] : '',
             supplierNo: inv.supplierNo || 'N/A',
-            fromCompany: inv.fromCompany || DEFAULT_FROM.fromCompany,
-            fromAddress: inv.fromAddress || DEFAULT_FROM.fromAddress,
-            fromPhone: inv.fromPhone || DEFAULT_FROM.fromPhone,
-            fromEmail: inv.fromEmail || DEFAULT_FROM.fromEmail,
-            fromWebsite: inv.fromWebsite || DEFAULT_FROM.fromWebsite,
-            fromGSTIN: inv.fromGSTIN || DEFAULT_FROM.fromGSTIN,
+            fromCompany: inv.fromCompany || masterFrom.fromCompany,
+            fromAddress: inv.fromAddress || masterFrom.fromAddress,
+            fromPhone: inv.fromPhone || masterFrom.fromPhone,
+            fromEmail: inv.fromEmail || masterFrom.fromEmail,
+            fromWebsite: inv.fromWebsite || masterFrom.fromWebsite,
+            fromGSTIN: inv.fromGSTIN || masterFrom.fromGSTIN,
             client: inv.client?._id || inv.client || '',
             billToCompany: inv.billToCompany || '',
             billToAddress: inv.billToAddress || '',
@@ -172,21 +202,26 @@ export default function AddInvoice() {
             currency: inv.currency || 'INR',
             status: inv.status || 'Pending',
             project: inv.project?._id || inv.project || '',
-            bankGSTIN: inv.bankGSTIN || DEFAULT_BANK.bankGSTIN,
-            sacCode: inv.sacCode || DEFAULT_BANK.sacCode,
-            panNo: inv.panNo || DEFAULT_BANK.panNo,
-            accountHolderName: inv.accountHolderName || DEFAULT_BANK.accountHolderName,
-            accountNumber: inv.accountNumber || DEFAULT_BANK.accountNumber,
-            bankName: inv.bankName || DEFAULT_BANK.bankName,
-            branchAddress: inv.branchAddress || DEFAULT_BANK.branchAddress,
-            ifscCode: inv.ifscCode || DEFAULT_BANK.ifscCode,
-            swiftCode: inv.swiftCode || DEFAULT_BANK.swiftCode,
-            micrCode: inv.micrCode || DEFAULT_BANK.micrCode,
-            accountType: inv.accountType || DEFAULT_BANK.accountType,
-            paypalEmail: inv.paypalEmail || DEFAULT_BANK.paypalEmail,
-            payoneerEmail: inv.payoneerEmail || DEFAULT_BANK.payoneerEmail,
+            bankGSTIN: inv.bankGSTIN || masterBank.bankGSTIN,
+            sacCode: inv.sacCode || masterBank.sacCode,
+            panNo: inv.panNo || masterBank.panNo,
+            accountHolderName: inv.accountHolderName || masterBank.accountHolderName,
+            accountNumber: inv.accountNumber || masterBank.accountNumber,
+            bankName: inv.bankName || masterBank.bankName,
+            branchAddress: inv.branchAddress || masterBank.branchAddress,
+            ifscCode: inv.ifscCode || masterBank.ifscCode,
+            swiftCode: inv.swiftCode || masterBank.swiftCode,
+            micrCode: inv.micrCode || masterBank.micrCode,
+            accountType: inv.accountType || masterBank.accountType,
+            paypalEmail: inv.paypalEmail || masterBank.paypalEmail,
+            payoneerEmail: inv.payoneerEmail ?? masterBank.payoneerEmail,
           });
         } else {
+          setFormData((prev) => ({
+            ...prev,
+            ...masterFrom,
+            ...masterBank,
+          }));
           try {
             const { invoiceNumber } = await getNextInvoiceNumber();
             setFormData((prev) => ({ ...prev, invoiceNumber }));

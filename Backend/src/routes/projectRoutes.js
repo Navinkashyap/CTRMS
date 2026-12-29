@@ -31,7 +31,7 @@ export const upload = multer({
   limits: { fileSize: 200 * 1024 * 1024 },
 });
 
-export const FILE_FIELDS = ["referenceFiles", "workingFiles", "completedFiles", "deliveredFiles"];
+export const FILE_FIELDS = ["referenceFiles", "workingFiles", "completedFiles", "deliveredFiles", "clientPOFiles"];
 
 // Files are stored as { name, url }, but older rows hold a bare string (the
 // browser's fake path from the previous non-uploading file input). Accept both.
@@ -209,6 +209,7 @@ export async function buildVmsPayload(projectId) {
     targets,
     referenceFiles: toFileRefs(project.referenceFiles),
     workingFiles: toFileRefs(project.workingFiles),
+    clientPOFiles: toFileRefs(project.clientPOFiles),
   };
 }
 

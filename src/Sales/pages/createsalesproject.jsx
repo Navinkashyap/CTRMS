@@ -113,6 +113,7 @@ export default function CreateSalesProject() {
       targets: [],
       referenceFiles: [],
       workingFiles: [],
+      clientPOFiles: [],
     };
     const shouldRestore =
       location.state?.restoreProjectDraft ||
@@ -151,7 +152,7 @@ export default function CreateSalesProject() {
     return initial;
   });
   // Files picked before the project exists; uploaded once it has an id.
-  const [pendingFiles, setPendingFiles] = useState({ referenceFiles: [], workingFiles: [] });
+  const [pendingFiles, setPendingFiles] = useState({ referenceFiles: [], workingFiles: [], clientPOFiles: [] });
   const [uploadingFiles, setUploadingFiles] = useState(false);
 
   useEffect(() => {
@@ -387,25 +388,25 @@ export default function CreateSalesProject() {
     setFormData({ ...formData, targets: newTargets });
   };
 
-  const renderUploadRow = (label, field) => {
+  const renderInlineFileList = (field, placeholder = 'Add file(s)...', { showPicker = true } = {}) => {
     const queued = pendingFiles[field] || [];
+    if (!showPicker && queued.length === 0) return null;
     return (
-      <div className="ap-upload-row">
-        <span className="ap-upload-label">{label}</span>
-        <div className="ap-upload-fields">
-          {queued.map((file, idx) => (
-            <div key={`queued-${idx}`} className="ap-upload-field-row">
-              <span className="ap-file-input" style={{ lineHeight: '2rem' }}>
-                {file.name} <em style={{ opacity: 0.6 }}>(uploads on save)</em>
-              </span>
-              <button type="button" onClick={() => removePendingFile(field, idx)} className="ap-icon-btn ap-icon-btn-red">
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
+      <div className="ap-upload-fields">
+        {queued.map((file, idx) => (
+          <div key={`queued-${idx}`} className="ap-upload-field-row">
+            <span className="ap-file-input" style={{ lineHeight: '2rem' }}>
+              {file.name} <em style={{ opacity: 0.6 }}>(uploads on save)</em>
+            </span>
+            <button type="button" onClick={() => removePendingFile(field, idx)} className="ap-icon-btn ap-icon-btn-red">
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
 
+        {showPicker && (
           <label className="ap-upload-field-row" style={{ cursor: 'pointer' }}>
-            <span className="ap-file-input" style={{ lineHeight: '2rem' }}>Add file(s)...</span>
+            <span className="ap-file-input" style={{ lineHeight: '2rem' }}>{placeholder}</span>
             <span className="ap-icon-btn ap-icon-btn-blue"><Upload size={16} /></span>
             <input
               type="file"
@@ -417,10 +418,17 @@ export default function CreateSalesProject() {
               }}
             />
           </label>
-        </div>
+        )}
       </div>
     );
   };
+
+  const renderUploadRow = (label, field) => (
+    <div className="ap-upload-row">
+      <span className="ap-upload-label">{label}</span>
+      {renderInlineFileList(field)}
+    </div>
+  );
 
   // A draft kept in the browser may still hold a status from before this workflow.
   const projectStatus = NEW_PROJECT_STATUSES.includes(formData.projectStatus) ? formData.projectStatus : STATUS.ADDED;
@@ -430,6 +438,7 @@ export default function CreateSalesProject() {
     // Files go through the upload endpoint, not the project payload.
     referenceFiles: undefined,
     workingFiles: undefined,
+    clientPOFiles: undefined,
     projectName: formData.projectName || formData.projectCode || 'Untitled Project',
     service: formData.targets && formData.targets.length > 0 ? formData.targets[0].service : '',
     budget: formData.amount || '',
@@ -445,6 +454,10 @@ export default function CreateSalesProject() {
   });
 
   const handleSubmit = async () => {
+    if ((formData.clientPOFiles?.length || 0) + (pendingFiles.clientPOFiles?.length || 0) === 0) {
+      alert('Please upload Client-PO.');
+      return;
+    }
     if (formData.isProgramGroup && !formData.programName) {
       alert('Please select a program name.');
       return;
@@ -456,7 +469,9 @@ export default function CreateSalesProject() {
       // The project exists now, so any queued files can be attached to it.
       const projectId = saved?._id;
       const hasPending =
-        pendingFiles.referenceFiles.length || pendingFiles.workingFiles.length;
+        pendingFiles.referenceFiles.length ||
+        pendingFiles.workingFiles.length ||
+        pendingFiles.clientPOFiles.length;
       if (hasPending && projectId) {
         try {
           await uploadProjectFiles(projectId, pendingFiles);
@@ -652,16 +667,41 @@ export default function CreateSalesProject() {
                         </select>
                       </div>
                     </div>
-                    {/* Client PO# */}
+                    {/* Client PO# & Client-PO (merged) */}
                     <div className="ap-field">
-                      <label className="ap-label">Client PO#</label>
-                      <input
-                        type="text"
-                        value={formData.clientPO}
-                        onChange={(e) => handleInputChange('clientPO', e.target.value)}
-                        className="ap-input"
-                        placeholder="e.g. PO#12345"
-                      />
+                      <label className="ap-label">
+                        Client PO# / Client-PO <span style={{ color: '#ef4444' }}>*</span>
+                      </label>
+                      <div className="ap-upload-fields">
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          <input
+                            type="text"
+                            value={formData.clientPO}
+                            onChange={(e) => handleInputChange('clientPO', e.target.value)}
+                            className="ap-input"
+                            placeholder="e.g. PO#12345"
+                            style={{ flex: 1, minWidth: 0 }}
+                          />
+                          <label
+                            className="ap-icon-btn ap-icon-btn-blue"
+                            style={{ cursor: 'pointer', width: 'auto', padding: '0 12px', gap: '6px', fontSize: '12px', fontWeight: 600, whiteSpace: 'nowrap' }}
+                            title="Upload Client-PO *"
+                          >
+                            <Upload size={16} />
+                            <span>Client-PO</span>
+                            <input
+                              type="file"
+                              multiple
+                              style={{ display: 'none' }}
+                              onChange={(e) => {
+                                addPendingFiles('clientPOFiles', e.target.files);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        </div>
+                        {renderInlineFileList('clientPOFiles', '', { showPicker: false })}
+                      </div>
                     </div>
                     {/* Client Project Code */}
                     <div className="ap-field">
