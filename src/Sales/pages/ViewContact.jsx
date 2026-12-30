@@ -152,42 +152,61 @@ export default function ViewContact() {
 
           {/* Tabular Details */}
           <div className="divide-y divide-slate-200/80">
+            {/* Row 1: Client Code | Status */}
             <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-              <InlineField label="First Name" value={contact.firstName} />
+              <InlineField label="Client Code" value={contact.clientCode} />
+              <InlineField label="Status" value={contact.status} />
+            </div>
+
+            {/* Row 2: Company | Department */}
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+              <InlineField label="Company" value={contact.company} />
+              <InlineField label="Department" value={contact.department} />
+            </div>
+
+            {/* Row 3: First Name | Last Name */}
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+              <InlineField
+                label="First Name"
+                value={[contact.salutation, contact.firstName].filter(Boolean).join(" ")}
+              />
               <InlineField label="Last Name" value={contact.lastName} />
             </div>
 
+            {/* Row 4: Designation | Email Address */}
             <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-              <InlineField label="Date of Birth" value={contact.dob} />
-              <InlineField label="Country Code" value={contact.countryCode} />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-              <InlineField label="Company" value={contact.company} />
               <InlineField label="Designation" value={contact.designation} />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-              <InlineField label="Client Code" value={contact.clientCode} />
-              <InlineField label="Company ID" value={contact.companyId} />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
               <InlineField label="Email Address" value={contact.email} />
-              <InlineField label="Phone Number" value={contact.phone} />
             </div>
 
+            {/* Row 5: Full Address */}
             <InlineField label="Full Address" value={fullAddress} />
 
-            <div className="grid grid-cols-1 md:grid-cols-5 divide-y md:divide-y-0 divide-slate-200/80">
-              <div className="md:col-span-2">
-                <InlineField label="Country" value={country} />
-              </div>
-              <StackedField label="State" value={state} />
-              <StackedField label="City" value={city} />
-              <StackedField label="ZIP Code" value={zip} />
+            {/* Row 6: Country | Phone Number */}
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+              <InlineField label="Country" value={country} />
+              <InlineField
+                label="Phone Number"
+                value={
+                  contact.phone
+                    ? `${contact.countryCode && !String(contact.phone).startsWith("+") ? `${contact.countryCode} ` : ""}${contact.phone}${contact.isWhatsapp ? " (WhatsApp)" : ""}`
+                    : ""
+                }
+              />
             </div>
 
+            {/* Row 7: State | City */}
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+              <InlineField label="State" value={state} />
+              <InlineField label="City" value={city} />
+            </div>
+
+            {/* Row 8: ZIP Code */}
+            <div className="grid grid-cols-1 md:grid-cols-2">
+              <InlineField label="ZIP Code" value={zip} />
+            </div>
+
+            {/* Row 9: Remarks / Notes */}
             <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 px-4 sm:px-6 py-3.5 sm:py-4">
               <span className="w-full sm:w-40 shrink-0 text-xs sm:text-sm font-medium text-slate-500">Remarks / Notes</span>
               <span className="text-sm font-semibold text-slate-900 whitespace-pre-wrap break-words min-w-0 flex-1">

@@ -497,9 +497,78 @@ export default function AddContact() {
               </div>
             )}
 
-            {/* Tabular Fields (matching ViewContact) */}
+            {/* Tabular Fields */}
             <div className="divide-y divide-slate-200/80">
-              {/* Row 1: First Name | Last Name */}
+              {/* Row 1: Client Code | Status */}
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+                <InlineInputField label="Client Code">
+                  <input
+                    type="text"
+                    readOnly
+                    className={`${inputClass} bg-slate-50 text-slate-500 cursor-default`}
+                    placeholder="Auto-filled from client"
+                    value={formData.clientCode || ''}
+                  />
+                </InlineInputField>
+
+                <InlineInputField label="Status" required>
+                  <SelectField
+                    value={formData.status}
+                    onChange={(e) => updateField('status', e.target.value)}
+                    required
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </SelectField>
+                </InlineInputField>
+              </div>
+
+              {/* Row 2: Company | Department */}
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+                <InlineInputField label="Company" required>
+                  <SelectField
+                    value={formData.company}
+                    onChange={handleClientChange}
+                    required
+                  >
+                    <option value="" disabled>Select client</option>
+                    {sortedClients.map((client) => (
+                      <option key={client._id} value={client.name}>
+                        {client.name}
+                      </option>
+                    ))}
+                  </SelectField>
+                </InlineInputField>
+
+                <InlineInputField label="Department">
+                  {departments.length > 0 ? (
+                    <SelectField
+                      value={formData.department}
+                      onChange={(e) => updateField('department', e.target.value)}
+                    >
+                      <option value="">Select department</option>
+                      {departments.map((d) => (
+                        <option key={d._id || d.name} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))}
+                      {formData.department && !departments.some((d) => d.name === formData.department) && (
+                        <option value={formData.department}>{formData.department}</option>
+                      )}
+                    </SelectField>
+                  ) : (
+                    <input
+                      type="text"
+                      className={inputClass}
+                      placeholder="e.g. Localization"
+                      value={formData.department}
+                      onChange={(e) => updateField('department', e.target.value)}
+                    />
+                  )}
+                </InlineInputField>
+              </div>
+
+              {/* Row 3: First Name | Last Name */}
               <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
                 <InlineInputField label="First Name" required>
                   <div className="flex items-center gap-2">
@@ -537,46 +606,8 @@ export default function AddContact() {
                 </InlineInputField>
               </div>
 
-              {/* Row 2: Date of Birth | Status */}
+              {/* Row 4: Designation | Email Address */}
               <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-                <InlineInputField label="Date of Birth">
-                  <input
-                    type="date"
-                    className={inputClass}
-                    value={formData.dob || ''}
-                    onChange={(e) => updateField('dob', e.target.value)}
-                  />
-                </InlineInputField>
-
-                <InlineInputField label="Status" required>
-                  <SelectField
-                    value={formData.status}
-                    onChange={(e) => updateField('status', e.target.value)}
-                    required
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </SelectField>
-                </InlineInputField>
-              </div>
-
-              {/* Row 3: Company | Designation */}
-              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-                <InlineInputField label="Company" required>
-                  <SelectField
-                    value={formData.company}
-                    onChange={handleClientChange}
-                    required
-                  >
-                    <option value="" disabled>Select client</option>
-                    {sortedClients.map((client) => (
-                      <option key={client._id} value={client.name}>
-                        {client.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                </InlineInputField>
-
                 <InlineInputField label="Designation">
                   {designations.length > 0 ? (
                     <SelectField
@@ -603,50 +634,7 @@ export default function AddContact() {
                     />
                   )}
                 </InlineInputField>
-              </div>
 
-              {/* Row 4: Client Code | Department */}
-              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-                <InlineInputField label="Client Code">
-                  <input
-                    type="text"
-                    readOnly
-                    className={`${inputClass} bg-slate-50 text-slate-500 cursor-default`}
-                    placeholder="Auto-filled from client"
-                    value={formData.clientCode || ''}
-                  />
-                </InlineInputField>
-
-                <InlineInputField label="Department">
-                  {departments.length > 0 ? (
-                    <SelectField
-                      value={formData.department}
-                      onChange={(e) => updateField('department', e.target.value)}
-                    >
-                      <option value="">Select department</option>
-                      {departments.map((d) => (
-                        <option key={d._id || d.name} value={d.name}>
-                          {d.name}
-                        </option>
-                      ))}
-                      {formData.department && !departments.some((d) => d.name === formData.department) && (
-                        <option value={formData.department}>{formData.department}</option>
-                      )}
-                    </SelectField>
-                  ) : (
-                    <input
-                      type="text"
-                      className={inputClass}
-                      placeholder="e.g. Localization"
-                      value={formData.department}
-                      onChange={(e) => updateField('department', e.target.value)}
-                    />
-                  )}
-                </InlineInputField>
-              </div>
-
-              {/* Row 5: Email Address | Phone Number */}
-              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
                 <InlineInputField label="Email Address" required>
                   <input
                     type="email"
@@ -655,6 +643,30 @@ export default function AddContact() {
                     placeholder="contact@company.com"
                     value={formData.email}
                     onChange={(e) => updateField('email', e.target.value)}
+                  />
+                </InlineInputField>
+              </div>
+
+              {/* Row 5: Full Address */}
+              <InlineInputField label="Full Address">
+                <textarea
+                  rows={2}
+                  className={`${inputClass} min-h-[60px] resize-y`}
+                  placeholder="Enter full address"
+                  value={formData.address}
+                  onChange={(e) => updateField('address', e.target.value)}
+                />
+              </InlineInputField>
+
+              {/* Row 6: Country | Phone Number */}
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+                <InlineInputField label="Country">
+                  <TypeSelectionDropdown
+                    value={formData.country}
+                    onChange={handleCountryChange}
+                    options={countryOptions}
+                    placeholder="Select Country"
+                    inputClassName={inputClass}
                   />
                 </InlineInputField>
 
@@ -688,63 +700,43 @@ export default function AddContact() {
                 </InlineInputField>
               </div>
 
-              {/* Row 6: Full Address */}
-              <InlineInputField label="Full Address">
-                <textarea
-                  rows={2}
-                  className={`${inputClass} min-h-[60px] resize-y`}
-                  placeholder="Enter full address"
-                  value={formData.address}
-                  onChange={(e) => updateField('address', e.target.value)}
-                />
-              </InlineInputField>
-
-              {/* Row 7: Country | State | City | ZIP Code */}
-              <div className="grid grid-cols-1 md:grid-cols-5 divide-y md:divide-y-0 divide-slate-200/80">
-                <div className="md:col-span-2">
-                  <InlineInputField label="Country">
-                    <TypeSelectionDropdown
-                      value={formData.country}
-                      onChange={handleCountryChange}
-                      options={countryOptions}
-                      placeholder="Type or select country"
-                      inputClassName={inputClass}
-                    />
-                  </InlineInputField>
-                </div>
-
-                <StackedInputField label="State">
+              {/* Row 7: State | City */}
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+                <InlineInputField label="State">
                   <TypeSelectionDropdown
                     value={formData.state}
                     onChange={handleStateChange}
                     options={stateOptions}
-                    placeholder="Type or select state"
+                    placeholder="Select State"
                     inputClassName={inputClass}
                   />
-                </StackedInputField>
+                </InlineInputField>
 
-                <StackedInputField label="City">
+                <InlineInputField label="City">
                   <TypeSelectionDropdown
                     value={formData.city}
                     onChange={handleCityChange}
                     options={cityOptions}
-                    placeholder="Type or select city"
+                    placeholder="Select City"
                     inputClassName={inputClass}
                   />
-                </StackedInputField>
+                </InlineInputField>
+              </div>
 
-                <StackedInputField label="ZIP Code">
+              {/* Row 8: ZIP Code */}
+              <div className="grid grid-cols-1 md:grid-cols-2">
+                <InlineInputField label="ZIP Code">
                   <TypeSelectionDropdown
                     value={formData.zip}
                     onChange={handleZipChange}
                     options={zipOptions}
-                    placeholder="Type or select ZIP"
+                    placeholder="Type or select ZIP code"
                     inputClassName={inputClass}
                   />
-                </StackedInputField>
+                </InlineInputField>
               </div>
 
-              {/* Row 8: Remarks / Notes */}
+              {/* Row 9: Remarks / Notes */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-1.5 sm:gap-4 px-4 sm:px-6 py-4">
                 <label className="w-full sm:w-36 md:w-40 shrink-0 text-xs sm:text-sm font-medium text-slate-500 sm:pt-2">
                   Remarks / Notes

@@ -73,6 +73,7 @@ const formatVendor = (vendor) => ({
   otherDocument: vendor.otherDocument,
   approvalStatus: vendor.approvalStatus || "Pending",
   approvalRemark: vendor.approvalRemark || "",
+  preferenceStatus: vendor.preferenceStatus || "Approved",
   isActive: vendor.isActive,
   createdAt: vendor.createdAt,
   updatedAt: vendor.updatedAt,

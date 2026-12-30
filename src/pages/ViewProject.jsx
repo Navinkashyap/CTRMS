@@ -276,10 +276,6 @@ export default function ViewProject() {
   );
 
   const handleUpdate = async () => {
-    if (!formData.clientPOFiles || formData.clientPOFiles.length === 0) {
-      alert('Please upload Client-PO.');
-      return;
-    }
     if (formData.isProgramGroup && !formData.programName) {
       alert('Please select a program name.');
       return;
@@ -1123,7 +1119,7 @@ export default function ViewProject() {
         </div>
         <div className={fieldWrap}>
           <label className="block text-sm font-bold text-slate-700">
-            Client PO# / Client-PO <span className="text-red-500">*</span>
+            Client PO# / Client-PO
           </label>
           <div className="space-y-2">
             <div className="flex items-center gap-2">
@@ -1136,7 +1132,7 @@ export default function ViewProject() {
               />
               <label
                 className={`h-[38px] px-3 rounded-md bg-[#eef1ff] hover:bg-[#dce2ff] text-[#4361ee] border border-indigo-200/70 flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 transition-colors ${uploadingFiles.clientPOFiles ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                title="Upload Client-PO *"
+                title="Upload Client-PO"
               >
                 <Upload className="w-4 h-4" />
                 <span>{uploadingFiles.clientPOFiles ? 'Uploading...' : 'Client-PO'}</span>

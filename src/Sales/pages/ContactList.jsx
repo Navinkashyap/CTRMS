@@ -29,6 +29,7 @@ import { usePersistentState } from "../../lib/usePersistentState";
 import { useColumnOrder } from "../lib/useColumnOrder";
 
 const allColumns = [
+  { id: "clientCode", label: "Client Code" },
   { id: "fullName", label: "Full Name" },
   { id: "countryCode", label: "Country code" },
   { id: "phone", label: "Phone no" },
@@ -37,9 +38,10 @@ const allColumns = [
   { id: "department", label: "Department" },
 ];
 
-const DEFAULT_COLUMN_ORDER = ["fullName", "countryCode", "phone", "email", "designation", "department"];
+const DEFAULT_COLUMN_ORDER = ["clientCode", "fullName", "countryCode", "phone", "email", "designation", "department"];
 
 const COLUMN_LABELS = {
+  clientCode: "Client Code",
   fullName: "Full Name",
   countryCode: "Country Code",
   phone: "Phone",
@@ -135,6 +137,7 @@ export default function ContactList() {
   };
 
   const [visibleColumns, setVisibleColumns] = usePersistentState("sales.contacts.columns", [
+    "clientCode",
     "fullName",
     "phone",
     "email",
@@ -178,6 +181,7 @@ export default function ContactList() {
       if (!query) return true;
       const fullName = `${contact.firstName || ""} ${contact.lastName || ""}`.trim().toLowerCase();
       return (
+        (contact.clientCode || "").toLowerCase().includes(query) ||
         fullName.includes(query) ||
         (contact.firstName || "").toLowerCase().includes(query) ||
         (contact.lastName || "").toLowerCase().includes(query) ||
@@ -288,6 +292,12 @@ export default function ContactList() {
 
   const renderContactCell = (contact, colId) => {
     switch (colId) {
+      case "clientCode":
+        return (
+          <td key={colId} className="px-6 py-4">
+            <span className="font-mono text-xs font-semibold text-slate-700">{contact.clientCode || "—"}</span>
+          </td>
+        );
       case "fullName":
         return (
           <td key={colId} className="px-6 py-4">

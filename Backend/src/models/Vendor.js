@@ -206,6 +206,11 @@ const vendorSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    preferenceStatus: {
+      type: String,
+      enum: ["Preferred", "Non-Preferred", "Approved"],
+      default: "Approved",
+    },
     serviceQuality: {
       type: Number,
       default: 0,

@@ -468,9 +468,80 @@ const ContactForm = () => {
               </div>
             )}
 
-            {/* Tabular Fields (matching ViewContact & AddContact) */}
+            {/* Tabular Fields */}
             <div className="divide-y divide-slate-200/80">
-              {/* Row 1: First Name | Last Name */}
+              {/* Row 1: Client Code | Status */}
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+                <InlineInputField label="Client Code">
+                  <input
+                    name="clientCode"
+                    type="text"
+                    readOnly
+                    className={`${inputClass} bg-slate-50 text-slate-500 cursor-default`}
+                    placeholder="Auto-filled from client"
+                    value={form.clientCode || ""}
+                  />
+                </InlineInputField>
+
+                <InlineInputField label="Status" required>
+                  <SelectField
+                    value={form.status}
+                    onChange={(e) => updateField("status", e.target.value)}
+                    required
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </SelectField>
+                </InlineInputField>
+              </div>
+
+              {/* Row 2: Company | Department */}
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+                <InlineInputField label="Company" required>
+                  <SelectField
+                    value={form.clientId}
+                    onChange={handleClientChange}
+                    required
+                  >
+                    <option value="" disabled>Select client</option>
+                    {sortedClients.map((c) => (
+                      <option key={c._id} value={c._id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </SelectField>
+                </InlineInputField>
+
+                <InlineInputField label="Department">
+                  {departments.length > 0 ? (
+                    <SelectField
+                      value={form.department}
+                      onChange={(e) => updateField("department", e.target.value)}
+                    >
+                      <option value="">Select department</option>
+                      {departments.map((d) => (
+                        <option key={d._id || d.name} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))}
+                      {form.department && !departments.some((d) => d.name === form.department) && (
+                        <option value={form.department}>{form.department}</option>
+                      )}
+                    </SelectField>
+                  ) : (
+                    <input
+                      name="department"
+                      type="text"
+                      className={inputClass}
+                      placeholder="e.g. Localization"
+                      value={form.department}
+                      onChange={handleChange}
+                    />
+                  )}
+                </InlineInputField>
+              </div>
+
+              {/* Row 3: First Name | Last Name */}
               <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
                 <InlineInputField label="First Name" required>
                   <div className="flex items-center gap-2">
@@ -510,47 +581,8 @@ const ContactForm = () => {
                 </InlineInputField>
               </div>
 
-              {/* Row 2: Date of Birth | Status */}
+              {/* Row 4: Designation | Email Address */}
               <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-                <InlineInputField label="Date of Birth">
-                  <input
-                    name="dob"
-                    type="date"
-                    className={inputClass}
-                    value={form.dob || ""}
-                    onChange={handleChange}
-                  />
-                </InlineInputField>
-
-                <InlineInputField label="Status" required>
-                  <SelectField
-                    value={form.status}
-                    onChange={(e) => updateField("status", e.target.value)}
-                    required
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </SelectField>
-                </InlineInputField>
-              </div>
-
-              {/* Row 3: Company | Designation */}
-              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-                <InlineInputField label="Company" required>
-                  <SelectField
-                    value={form.clientId}
-                    onChange={handleClientChange}
-                    required
-                  >
-                    <option value="" disabled>Select client</option>
-                    {sortedClients.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                </InlineInputField>
-
                 <InlineInputField label="Designation">
                   {designations.length > 0 ? (
                     <SelectField
@@ -578,52 +610,7 @@ const ContactForm = () => {
                     />
                   )}
                 </InlineInputField>
-              </div>
 
-              {/* Row 4: Client Code | Department */}
-              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
-                <InlineInputField label="Client Code">
-                  <input
-                    name="clientCode"
-                    type="text"
-                    readOnly
-                    className={`${inputClass} bg-slate-50 text-slate-500 cursor-default`}
-                    placeholder="Auto-filled from client"
-                    value={form.clientCode || ""}
-                  />
-                </InlineInputField>
-
-                <InlineInputField label="Department">
-                  {departments.length > 0 ? (
-                    <SelectField
-                      value={form.department}
-                      onChange={(e) => updateField("department", e.target.value)}
-                    >
-                      <option value="">Select department</option>
-                      {departments.map((d) => (
-                        <option key={d._id || d.name} value={d.name}>
-                          {d.name}
-                        </option>
-                      ))}
-                      {form.department && !departments.some((d) => d.name === form.department) && (
-                        <option value={form.department}>{form.department}</option>
-                      )}
-                    </SelectField>
-                  ) : (
-                    <input
-                      name="department"
-                      type="text"
-                      className={inputClass}
-                      placeholder="e.g. Localization"
-                      value={form.department}
-                      onChange={handleChange}
-                    />
-                  )}
-                </InlineInputField>
-              </div>
-
-              {/* Row 5: Email Address | Phone Number */}
-              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
                 <InlineInputField label="Email Address" required>
                   <input
                     name="email"
@@ -634,6 +621,32 @@ const ContactForm = () => {
                     value={form.email}
                     onChange={handleChange}
                   />
+                </InlineInputField>
+              </div>
+
+              {/* Row 5: Full Address */}
+              <InlineInputField label="Full Address">
+                <textarea
+                  name="address"
+                  rows={2}
+                  className={`${inputClass} min-h-[60px] resize-y`}
+                  placeholder="Enter full address"
+                  value={form.address}
+                  onChange={handleChange}
+                />
+              </InlineInputField>
+
+              {/* Row 6: Country | Phone Number */}
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+                <InlineInputField label="Country">
+                  <SelectField value={form.country} onChange={handleCountryChange}>
+                    <option value="" disabled>Select Country</option>
+                    {countryOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </SelectField>
                 </InlineInputField>
 
                 <InlineInputField label="Phone Number">
@@ -667,34 +680,9 @@ const ContactForm = () => {
                 </InlineInputField>
               </div>
 
-              {/* Row 6: Full Address */}
-              <InlineInputField label="Full Address">
-                <textarea
-                  name="address"
-                  rows={2}
-                  className={`${inputClass} min-h-[60px] resize-y`}
-                  placeholder="Enter full address"
-                  value={form.address}
-                  onChange={handleChange}
-                />
-              </InlineInputField>
-
-              {/* Row 7: Country | State | City | ZIP Code */}
-              <div className="grid grid-cols-1 md:grid-cols-5 divide-y md:divide-y-0 divide-slate-200/80">
-                <div className="md:col-span-2">
-                  <InlineInputField label="Country">
-                    <SelectField value={form.country} onChange={handleCountryChange}>
-                      <option value="" disabled>Select Country</option>
-                      {countryOptions.map((name) => (
-                        <option key={name} value={name}>
-                          {name}
-                        </option>
-                      ))}
-                    </SelectField>
-                  </InlineInputField>
-                </div>
-
-                <StackedInputField label="State">
+              {/* Row 7: State | City */}
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-200/80">
+                <InlineInputField label="State">
                   {availableStates.length > 0 ? (
                     <SelectField value={form.state} onChange={handleStateChange}>
                       <option value="" disabled>Select State</option>
@@ -714,9 +702,9 @@ const ContactForm = () => {
                       onChange={handleChange}
                     />
                   )}
-                </StackedInputField>
+                </InlineInputField>
 
-                <StackedInputField label="City">
+                <InlineInputField label="City">
                   {availableCities.length > 0 ? (
                     <SelectField value={form.city} onChange={handleCityChange}>
                       <option value="" disabled>Select City</option>
@@ -736,20 +724,23 @@ const ContactForm = () => {
                       onChange={handleChange}
                     />
                   )}
-                </StackedInputField>
+                </InlineInputField>
+              </div>
 
-                <StackedInputField label="ZIP Code">
+              {/* Row 8: ZIP Code */}
+              <div className="grid grid-cols-1 md:grid-cols-2">
+                <InlineInputField label="ZIP Code">
                   <TypeSelectionDropdown
                     value={form.zip || ""}
                     onChange={handleZipChange}
                     options={availableZips}
-                    placeholder={loadingZips ? "Loading ZIP codes..." : "Type or select ZIP"}
+                    placeholder={loadingZips ? "Loading ZIP codes..." : "Type or select ZIP code"}
                     inputClassName={inputClass}
                   />
-                </StackedInputField>
+                </InlineInputField>
               </div>
 
-              {/* Row 8: Remarks / Notes */}
+              {/* Row 9: Remarks / Notes */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-1.5 sm:gap-4 px-4 sm:px-6 py-4">
                 <label className="w-full sm:w-36 md:w-40 shrink-0 text-xs sm:text-sm font-medium text-slate-500 sm:pt-2">
                   Remarks / Notes

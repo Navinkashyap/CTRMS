@@ -48,6 +48,7 @@ const initialContacts = [
 ];
 
 const allColumns = [
+  { id: 'clientCode', label: 'Client Code' },
   { id: 'fullName', label: 'Full Name' },
   { id: 'countryCode', label: 'Country code' },
   { id: 'phone', label: 'Phone no' },
@@ -124,7 +125,7 @@ export default function ContactList() {
   };
 
   // Default visible columns as per normal view
-  const [visibleColumns, setVisibleColumns] = usePersistentState('ContactList.columns', ['fullName', 'phone', 'email', 'designation', 'department']);
+  const [visibleColumns, setVisibleColumns] = usePersistentState('ContactList.columns', ['clientCode', 'fullName', 'phone', 'email', 'designation', 'department']);
   const [tempVisibleColumns, setTempVisibleColumns] = useState(visibleColumns);
   const [sortConfig, setSortConfig] = usePersistentState('ContactList.sort', { key: 'fullName', direction: 'asc' });
 
@@ -147,6 +148,7 @@ export default function ContactList() {
         if (!matchesClient) return false;
       }
       return (
+        (contact.clientCode?.toLowerCase() || '').includes(query) ||
         (contact.firstName?.toLowerCase() || '').includes(query) ||
         (contact.lastName?.toLowerCase() || '').includes(query) ||
         (contact.email?.toLowerCase() || '').includes(query) ||
@@ -293,6 +295,7 @@ export default function ContactList() {
               <thead className="sticky top-0 z-20 bg-slate-50 border-b border-slate-100 shadow-xs">
                 <tr className="bg-slate-50 border-b border-slate-100">
                   <SelectAllTh sel={sel} />
+                  {visibleColumns.includes('clientCode') && renderSortableHeader('clientCode', 'Client Code')}
                   {visibleColumns.includes('fullName') && renderSortableHeader('fullName', 'Full Name')}
                   {visibleColumns.includes('countryCode') && renderSortableHeader('countryCode', 'Country Code')}
                   {visibleColumns.includes('phone') && renderSortableHeader('phone', 'Phone')}
@@ -325,6 +328,11 @@ export default function ContactList() {
                   filteredContacts.map((contact) => (
                     <tr key={contact._id} className="group hover:bg-slate-50/50 transition-colors">
                       <SelectTd sel={sel} id={contact._id} />
+                      {visibleColumns.includes('clientCode') && (
+                        <td className="px-6 py-4">
+                          <span className="font-mono text-xs font-semibold text-slate-700">{contact.clientCode || '—'}</span>
+                        </td>
+                      )}
                       {visibleColumns.includes('fullName') && (
                         <td className="px-6 py-4">
                           <div 

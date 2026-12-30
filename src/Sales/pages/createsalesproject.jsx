@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, ArrowLeft, Check, X, Info, ArrowRight, Upload, Trash2 } from 'lucide-react';
+import { Plus, ArrowLeft, Check, X, Info, ArrowRight, Upload, Trash2, Eye, Download, MinusCircle } from 'lucide-react';
 // Sales Manager version of the admin "Create Project" page. Every request goes
 // through the /api/sales routes with the logged-in sales account's bearer token.
 import {
@@ -316,6 +316,23 @@ export default function CreateSalesProject() {
     }));
   };
 
+  const viewQueuedFile = (file) => {
+    const url = URL.createObjectURL(file);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+
+  const downloadQueuedFile = (file) => {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name || 'download';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+
   // Target helpers
   const addTarget = () => {
     const hiIN = languages.find((l) => l.localeCode === 'hi-IN' || l.name === 'Hindi');
@@ -396,11 +413,33 @@ export default function CreateSalesProject() {
       <div className="ap-upload-fields">
         {queued.map((file, idx) => (
           <div key={`queued-${idx}`} className="ap-upload-field-row">
-            <span className="ap-file-input" style={{ lineHeight: '2rem' }}>
-              {file.name} <em style={{ opacity: 0.6 }}>(uploads on save)</em>
-            </span>
-            <button type="button" onClick={() => removePendingFile(field, idx)} className="ap-icon-btn ap-icon-btn-red">
-              <Trash2 size={16} />
+            <button
+              type="button"
+              onClick={() => viewQueuedFile(file)}
+              className="ap-file-input"
+              style={{ lineHeight: '2rem', textAlign: 'left', color: '#4361ee', cursor: 'pointer' }}
+              title={`View ${file.name || 'file'}`}
+            >
+              {file.name} <em style={{ opacity: 0.6, color: '#64748b' }}>(uploads on save)</em>
+            </button>
+            <button
+              type="button"
+              onClick={() => viewQueuedFile(file)}
+              className="ap-icon-btn ap-icon-btn-blue"
+              title={`View ${file.name || 'file'}`}
+            >
+              <Eye size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadQueuedFile(file)}
+              className="ap-icon-btn ap-icon-btn-blue"
+              title={`Download ${file.name || 'file'}`}
+            >
+              <Download size={16} />
+            </button>
+            <button type="button" onClick={() => removePendingFile(field, idx)} className="ap-icon-btn ap-icon-btn-red" title="Remove file">
+              <MinusCircle size={16} />
             </button>
           </div>
         ))}
@@ -455,10 +494,6 @@ export default function CreateSalesProject() {
   });
 
   const handleSubmit = async () => {
-    if ((formData.clientPOFiles?.length || 0) + (pendingFiles.clientPOFiles?.length || 0) === 0) {
-      alert('Please upload Client-PO.');
-      return;
-    }
     if (formData.isProgramGroup && !formData.programName) {
       alert('Please select a program name.');
       return;
@@ -671,7 +706,7 @@ export default function CreateSalesProject() {
                     {/* Client PO# & Client-PO (merged) */}
                     <div className="ap-field">
                       <label className="ap-label">
-                        Client PO# / Client-PO <span style={{ color: '#ef4444' }}>*</span>
+                        Client PO# / Client-PO
                       </label>
                       <div className="ap-upload-fields">
                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -686,7 +721,7 @@ export default function CreateSalesProject() {
                           <label
                             className="ap-icon-btn ap-icon-btn-blue"
                             style={{ cursor: 'pointer', width: 'auto', padding: '0 12px', gap: '6px', fontSize: '12px', fontWeight: 600, whiteSpace: 'nowrap' }}
-                            title="Upload Client-PO *"
+                            title="Upload Client-PO"
                           >
                             <Upload size={16} />
                             <span>Client-PO</span>
@@ -1050,7 +1085,7 @@ export default function CreateSalesProject() {
                             onChange={() => handleGstOptionToggle('igst')}
                             className="ap-checkbox"
                           />
-                          <span>IGST (18%)</span>
+                          <span>IGST (18%) Interstate </span>
                         </label>
                       )}
                       {!formData.igstSelected && (
@@ -1061,7 +1096,7 @@ export default function CreateSalesProject() {
                             onChange={() => handleGstOptionToggle('cgst_sgst')}
                             className="ap-checkbox"
                           />
-                          <span>CGST (9%) &amp; SGST (9%)</span>
+                          <span>CGST (9%) &amp; SGST (9%) Intrastate</span>
                         </label>
                       )}
                     </div>
