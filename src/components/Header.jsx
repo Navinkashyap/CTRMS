@@ -3,13 +3,53 @@ import { useNavigate } from "react-router-dom";
 import { X, User, Phone, Mail, Calendar, MapPin, CheckCircle2, ChevronDown } from 'lucide-react';
 import ExportCsvButton from "./ExportCsvButton";
 import TableColumnReorder from "./TableColumnReorder";
+import NotificationBell from "./NotificationBell";
+import { getProjects } from "../lib/projectApi";
+import { getInvoices } from "../lib/invoiceApi";
+import { getClients } from "../lib/clientApi";
+import { getCurrentUser } from "../lib/authApi";
+import { buildAdminNotifications } from "../lib/notifications";
 
 const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
   const navigate = useNavigate();
   const [dropOpen, setDropOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
   const dropdownRef = useRef(null);
   const closeTimerRef = useRef(null);
+  const currentUser = getCurrentUser();
+  const notifScope = `admin_${currentUser?.id || currentUser?._id || currentUser?.email || "default"}`;
+
+  useEffect(() => {
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const [projRes, invRes, cliRes] = await Promise.allSettled([
+          getProjects(),
+          getInvoices(),
+          getClients(),
+        ]);
+        if (!active) return;
+        setNotifications(
+          buildAdminNotifications({
+            projects: projRes.status === "fulfilled" ? projRes.value : [],
+            invoices: invRes.status === "fulfilled" ? invRes.value : [],
+            clients: cliRes.status === "fulfilled" ? cliRes.value : [],
+          })
+        );
+      } catch {
+        // keep last known notifications
+      }
+    };
+    loadNotifications();
+    const interval = setInterval(loadNotifications, 30000);
+    window.addEventListener("focus", loadNotifications);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener("focus", loadNotifications);
+    };
+  }, []);
 
   const handleMouseEnter = () => {
     if (closeTimerRef.current) {
@@ -96,6 +136,11 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
 
         <TableColumnReorder />
         <ExportCsvButton />
+        <NotificationBell
+          notifications={notifications}
+          storageScope={notifScope}
+          onOpenDropdown={() => setDropOpen(false)}
+        />
 
         {/* User profile */}
         <div

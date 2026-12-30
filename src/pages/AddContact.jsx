@@ -21,7 +21,6 @@ import {
   getDefaultZip,
   getMasterCountryNames,
   getZipsForCity,
-  resolveLocationFromMasters,
 } from '../lib/locationData';
 
 const isActive = (item) => item?.status !== 'Inactive';
@@ -249,33 +248,11 @@ export default function AddContact() {
             (c) => (prefillClientId && c._id === prefillClientId) || (prefillClientName && c.name === prefillClientName)
           );
           if (matchedClient) {
-            const resolved = matchedClient.country
-              ? resolveLocationFromMasters(
-                  {
-                    country: matchedClient.country,
-                    state: matchedClient.state,
-                    city: matchedClient.city,
-                    zip: matchedClient.zip || matchedClient.zipCode,
-                  },
-                  activeMasters
-                )
-              : {
-                  country: '',
-                  state: matchedClient.state || '',
-                  city: matchedClient.city || '',
-                  zip: matchedClient.zip || matchedClient.zipCode || '',
-                };
-
             setFormData((prev) => ({
               ...prev,
               company: matchedClient.name,
               clientId: matchedClient._id || '',
               clientCode: matchedClient.membershipCode || '',
-              address: matchedClient.address || prev.address || '',
-              country: resolved.country,
-              state: resolved.state,
-              city: resolved.city,
-              zip: resolved.zip,
             }));
           }
         }
@@ -330,33 +307,12 @@ export default function AddContact() {
   const handleClientChange = (e) => {
     const selectedName = e.target.value;
     const client = clients.find((c) => c.name === selectedName);
-    const resolved = client?.country
-      ? resolveLocationFromMasters(
-          {
-            country: client.country,
-            state: client.state,
-            city: client.city,
-            zip: client.zip || client.zipCode,
-          },
-          locationMasters
-        )
-      : {
-          country: '',
-          state: client?.state || '',
-          city: client?.city || '',
-          zip: client?.zip || client?.zipCode || '',
-        };
 
     setFormData((prev) => ({
       ...prev,
       company: selectedName,
       clientId: client?._id || '',
       clientCode: client?.membershipCode || '',
-      address: client?.address || prev.address || '',
-      country: resolved.country,
-      state: resolved.state,
-      city: resolved.city,
-      zip: resolved.zip,
     }));
   };
 

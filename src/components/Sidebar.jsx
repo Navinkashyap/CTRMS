@@ -6,8 +6,7 @@ import GlobalSearch from "./GlobalSearch";
 import {
   ChevronRight,
   Settings,
-  LogOut,
-  Bell
+  LogOut
 } from "lucide-react";
 import { navItems } from "./navItems";
 
@@ -218,24 +217,6 @@ const Sidebar = ({ isCollapsed = false, onExpand, onCloseMobile }) => {
 
       {/* Footer / Profile Section */}
       <div className={`relative z-6 border-t border-white/5 pt-3 pb-4 ${isCollapsed ? "px-3" : "px-4"}`}>
-        {!isCollapsed && (
-          <div className="flex items-center justify-between mb-4 px-1">
-            <button className="relative p-2 text-slate-500 hover:text-white transition-colors group">
-              <Bell size={18} />
-              <span className="absolute top-2 right-2 w-2 h-2 bg-indigo-500 rounded-full border-2 border-[#0a0a0c]" />
-            </button>
-            <button className="p-2 text-slate-500 hover:text-white transition-colors">
-              <Settings size={18} className="hover:rotate-45 transition-transform duration-500" />
-            </button>
-            <button
-              onClick={handleLogout}
-              className="p-2 text-red-500/70 hover:text-red-400 transition-colors"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
-        )}
-
         <div className={`group relative flex items-center ${isCollapsed ? "justify-center" : "gap-4 p-3 bg-white/[0.03] rounded-2xl border border-white/5 hover:bg-white/[0.06] transition-all duration-500 cursor-pointer shadow-lg hover:shadow-indigo-500/5 hover:border-indigo-500/20"}`}>
           <div className="relative shrink-0">
             <div className="w-11 h-11 rounded-xl bg-slate-800 border border-white/10 p-0.5 overflow-hidden transition-transform duration-500 group-hover:scale-105">

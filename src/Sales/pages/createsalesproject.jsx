@@ -184,7 +184,8 @@ export default function CreateSalesProject() {
         setLanguages(sortAlpha(langsRes, (l) => l.name));
         setTools(sortAlpha(toolsRes.filter((t) => t.status === 'Active'), (t) => t.name));
         setSpecializations(sortAlpha(specsRes.filter((s) => s.status === 'Active'), (s) => s.name));
-        setUnitsList(sortAlpha(unitsRes.filter((u) => u.status !== 'Inactive'), (u) => u.name));
+        const activeUnits = sortAlpha(unitsRes.filter((u) => u.status !== 'Inactive'), (u) => u.name);
+        setUnitsList(activeUnits);
         setServices(sortAlpha(servicesRes.filter((s) => s.status === 'Active'), (s) => s.name));
 
         const names = [
@@ -208,7 +209,7 @@ export default function CreateSalesProject() {
                 sourceLanguage: enUS ? enUS._id : '',
                 targetLanguage: hiIN ? hiIN._id : '',
                 service: '',
-                tasks: createDefaultTasks('INR', getDefaultUnit(unitsRes))
+                tasks: createDefaultTasks('INR', getDefaultUnit(activeUnits))
               }]
             };
           }
@@ -913,12 +914,24 @@ export default function CreateSalesProject() {
                               </td>
                               <td>
                                 <select
-                                  value={task.unit}
+                                  value={task.unit || 'word'}
                                   onChange={(e) => handleTaskChange(idx, tIdx, 'unit', e.target.value)}
                                   className="ap-cell-select"
                                 >
                                   {unitsList.length > 0 ? (
-                                    unitsList.map(u => <option key={u._id} value={u.name}>{u.name}</option>)
+                                    <>
+                                      {!unitsList.some((u) => (u.name || '').toLowerCase() === 'word') && (
+                                        <option value="word">word</option>
+                                      )}
+                                      {unitsList.map((u) => (
+                                        <option key={u._id || u.name} value={u.name}>
+                                          {u.name}
+                                        </option>
+                                      ))}
+                                      {task.unit && !unitsList.some((u) => u.name === task.unit) && task.unit !== 'word' && (
+                                        <option value={task.unit}>{task.unit}</option>
+                                      )}
+                                    </>
                                   ) : (
                                     <option value="word">word</option>
                                   )}
@@ -1041,26 +1054,15 @@ export default function CreateSalesProject() {
                         </label>
                       )}
                       {!formData.igstSelected && (
-                        <>
-                          <label className="ap-gst-check-label">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(formData.cgstSelected)}
-                              onChange={() => handleGstOptionToggle('cgst')}
-                              className="ap-checkbox"
-                            />
-                            <span>CGST (9%)</span>
-                          </label>
-                          <label className="ap-gst-check-label">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(formData.sgstSelected)}
-                              onChange={() => handleGstOptionToggle('sgst')}
-                              className="ap-checkbox"
-                            />
-                            <span>SGST (9%)</span>
-                          </label>
-                        </>
+                        <label className="ap-gst-check-label">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formData.cgstSelected && formData.sgstSelected)}
+                            onChange={() => handleGstOptionToggle('cgst_sgst')}
+                            className="ap-checkbox"
+                          />
+                          <span>CGST (9%) &amp; SGST (9%)</span>
+                        </label>
                       )}
                     </div>
                   )}
@@ -1615,7 +1617,7 @@ export default function CreateSalesProject() {
         }
         .ap-billing-left { flex: 0 0 auto; }
         .ap-billing-right { flex: 0 0 auto; min-width: 300px; }
-        .ap-gst-inputs { display: flex; align-items: center; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+        .ap-gst-inputs { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; }
         .ap-gst-option {
           display: inline-flex;
           align-items: center;

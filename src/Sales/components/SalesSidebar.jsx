@@ -3,7 +3,7 @@ import { LayoutDashboard, Building2, BookUser, Layers, Users, LogOut, X } from "
 import { logout, getCurrentUser } from "../../lib/authApi";
 import { hasSalesPermission, isSalesManager } from "../lib/permissions";
 
-const SalesSidebar = ({ onClose }) => {
+const SalesSidebar = ({ isCollapsed = false, onClose }) => {
   const navigate = useNavigate();
   const user = getCurrentUser();
 
@@ -22,13 +22,19 @@ const SalesSidebar = ({ onClose }) => {
   };
 
   return (
-    <aside className="sticky top-0 h-screen w-[240px] flex-shrink-0 flex flex-col bg-[#0a0a0c] border-r border-white/5 text-slate-400">
-      <div className="px-5 pt-6 lg:pt-8 pb-6 flex items-center justify-between gap-2">
-        <div>
-          <p className="text-base font-black tracking-tight text-white leading-tight">SALES PORTAL</p>
-          <p className="text-[9px] font-bold text-indigo-400/80 tracking-[0.2em] uppercase">Perfecttrans</p>
-        </div>
-        {onClose && (
+    <aside className={`sticky top-0 h-screen flex-shrink-0 flex flex-col bg-[#0a0a0c] border-r border-white/5 text-slate-400 transition-all duration-300 ${isCollapsed ? "w-[72px]" : "w-[240px]"}`}>
+      <div className={`pt-6 lg:pt-8 pb-6 flex items-center gap-2 ${isCollapsed ? "px-0 justify-center" : "px-5 justify-between"}`}>
+        {isCollapsed ? (
+          <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center">
+            <span className="text-xs font-black tracking-tight text-white">SP</span>
+          </div>
+        ) : (
+          <div>
+            <p className="text-base font-black tracking-tight text-white leading-tight">SALES PORTAL</p>
+            <p className="text-[9px] font-bold text-indigo-400/80 tracking-[0.2em] uppercase">Perfecttrans</p>
+          </div>
+        )}
+        {onClose && !isCollapsed && (
           <button
             type="button"
             onClick={onClose}
@@ -46,31 +52,30 @@ const SalesSidebar = ({ onClose }) => {
             key={label}
             to={to}
             end={end}
+            title={isCollapsed ? label : undefined}
             onClick={() => onClose?.()}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-4 h-11 rounded-xl text-[14px] font-semibold transition-colors ${
+              `flex items-center ${isCollapsed ? "justify-center px-0" : "gap-3 px-4"} h-11 rounded-xl text-[14px] font-semibold transition-colors ${
                 isActive ? "text-white bg-white/5" : "text-slate-500 hover:text-slate-200 hover:bg-white/[0.03]"
               }`
             }
           >
-            <Icon size={18} />
-            {label}
+            <Icon size={18} className="shrink-0" />
+            {!isCollapsed && <span>{label}</span>}
           </NavLink>
         ))}
       </nav>
 
-      <div className="px-4 py-4 border-t border-white/5">
-        <p className="text-sm font-bold text-white truncate">{user?.name || user?.email}</p>
-        <p className="text-[11px] text-slate-500 uppercase tracking-tight mb-3">
-          {user?.role?.replace("_", " ")}
-        </p>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex items-center gap-2 text-sm text-red-500/80 hover:text-red-400 transition-colors cursor-pointer"
-        >
-          <LogOut size={16} /> Logout
-        </button>
+      <div className={`py-4 border-t border-white/5 ${isCollapsed ? "px-3 flex flex-col items-center" : "px-4"}`}>
+        {!isCollapsed && (
+          <>
+            <p className="text-sm font-bold text-white truncate">{user?.name || user?.email}</p>
+            <p className="text-[11px] text-slate-500 uppercase tracking-tight mb-3">
+              {user?.role?.replace("_", " ")}
+            </p>
+          </>
+        )}
+        
       </div>
     </aside>
   );
