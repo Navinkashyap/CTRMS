@@ -703,41 +703,65 @@ export default function AddProject() {
       {/* ── MAIN CONTENT ── */}
       <main className="ap-main">
 
+        <div className="ap-top-split-75-25">
         {/* ═══ SECTION 01 — PROJECT INFORMATION ═══ */}
         <section className="ap-card">
           <div className="ap-card-header">
             <div className="ap-card-header-left">
-              <span className="ap-step-num">01</span>
               <div>
-                <h3 className="ap-card-title">Project Information</h3>
-                <p className="ap-card-subtitle">Provide basic details about the project</p>
+                <h3 className="ap-card-title">Project Instruction</h3>
+                
               </div>
             </div>
-            <button type="button" className="ap-icon-btn-ghost"><Info size={18} /></button>
+           
           </div>
 
           <div className="ap-card-body">
-            <div className="ap-info-split">
-              {/* Left — Instruction Box */}
-              <div className="ap-instruction-box">
-                <label className="ap-label" htmlFor="admin-project-instruction">Instruction</label>
-                <textarea
-                  id="admin-project-instruction"
-                  rows={8}
-                  placeholder="Enter project instruction..."
-                  value={formData.description}
-                  onChange={(e) => {
-                    handleInputChange('description', e.target.value);
-                    e.target.style.height = 'auto';
-                    e.target.style.minHeight = `${Math.max(e.target.scrollHeight, 280)}px`;
-                  }}
-                  className="ap-input ap-textarea ap-instruction-textarea"
-                />
-              </div>
+            <div className="ap-instruction-box">
+              
+              <textarea
+                id="admin-project-instruction"
+                rows={6}
+                placeholder="Enter project instruction..."
+                value={formData.description}
+                onChange={(e) => {
+                  handleInputChange('description', e.target.value);
+                  e.target.style.height = 'auto';
+                  e.target.style.minHeight = `${Math.max(e.target.scrollHeight, 160)}px`;
+                }}
+                className="ap-input ap-textarea ap-instruction-textarea"
+              />
+            </div>
+          </div>
+        </section>
 
-              {/* Right — Project Metadata Card */}
-              <div className="ap-info-fields-card">
-                <div className="ap-form-grid-2">
+        {/* ═══ SECTION 02 — PROJECT DETAILS ═══ */}
+        <div className="ap-right-col">
+          <div className={`ap-status-bar ${
+            projectStatus === STATUS.TO_INVOICE || projectStatus === STATUS.PAID
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : projectStatus === STATUS.DELIVERED || projectStatus === STATUS.IN_PROGRESS
+                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                : 'bg-red-50 text-red-700 border-red-200'
+          }`}>
+            <div className="ap-status-bar-top">
+              <span className="ap-status-dot" />
+              <span className="ap-status-value">{projectStatus}</span>
+            </div>
+          </div>
+          <section className="ap-card">
+          <div className="ap-card-header">
+            <div className="ap-card-header-left">
+              <div>
+                <h3 className="ap-card-title">Project Details</h3>
+                
+              </div>
+            </div>
+          </div>
+
+          <div className="ap-card-body">
+            <div className="ap-info-fields-card">
+              <div className="ap-form-grid-2">
                   {/* Project ID */}
                   <div className="ap-field">
                     <label className="ap-label">Project ID</label>
@@ -848,7 +872,7 @@ export default function AddProject() {
                   {/* Client PO# & Client-PO (merged) */}
                   <div className="ap-field">
                     <label className="ap-label">
-                      Client PO# / Client-PO
+                      Client PO
                     </label>
                     <div className="ap-upload-fields">
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -866,7 +890,7 @@ export default function AddProject() {
                           title="Upload Client-PO"
                         >
                           <Upload size={16} />
-                          <span>Client-PO</span>
+                          
                           <input
                             type="file"
                             multiple
@@ -941,18 +965,18 @@ export default function AddProject() {
                   )}
                 </div>
               </div>
-            </div>
           </div>
         </section>
+        </div>
+        </div>
 
-        {/* ═══ SECTION 02 — TASK DETAILS ═══ */}
+        {/* ═══ SECTION 03 — TASK DETAILS ═══ */}
         <section className="ap-card">
           <div className="ap-card-header">
             <div className="ap-card-header-left">
-              <span className="ap-step-num">02</span>
               <div>
                 <h3 className="ap-card-title">Task Details</h3>
-                <p className="ap-card-subtitle">Define tasks, targets, languages and pricing</p>
+               
               </div>
             </div>
           </div>
@@ -961,7 +985,7 @@ export default function AddProject() {
             {/* Tool / Subject Matter / Specialization / No. of Targets */}
             <div className="ap-meta-row">
               <div className="ap-meta-item">
-                <span className="ap-meta-icon">📊</span>
+               
                 <span className="ap-meta-label-text">Tool</span>
                 <select
                   value={formData.translationTool}
@@ -1011,7 +1035,7 @@ export default function AddProject() {
                   {/* Source → Target language row */}
                   <div className="ap-lang-row">
                     <div className="ap-lang-pair">
-                      <span className="ap-lang-icon">🌐</span>
+                     
                       <span className="ap-lang-label">Source</span>
                       <select
                         value={target.sourceLanguage || ''}
@@ -1179,14 +1203,13 @@ export default function AddProject() {
           </div>
         </section>
 
-        {/* ═══ SECTION 03 — PAYMENT & BILLING ═══ */}
+        {/* ═══ SECTION 04 — PAYMENT & BILLING ═══ */}
         <section className="ap-card">
           <div className="ap-card-header">
             <div className="ap-card-header-left">
-              <span className="ap-step-num">03</span>
               <div>
                 <h3 className="ap-card-title">Payment &amp; Billing</h3>
-                <p className="ap-card-subtitle">Set GST and review price summary</p>
+                
               </div>
             </div>
           </div>
@@ -1296,14 +1319,12 @@ export default function AddProject() {
           </div>
         </section>
 
-        {/* ═══ SECTION 04 — UPLOAD FILES ═══ */}
+        {/* ═══ SECTION 05 — UPLOAD FILES ═══ */}
         <section className="ap-card">
           <div className="ap-card-header">
             <div className="ap-card-header-left">
-              <span className="ap-step-num ap-step-num-pink">04</span>
               <div>
                 <h3 className="ap-card-title">Upload Files</h3>
-                <p className="ap-card-subtitle">Upload reference and working files</p>
               </div>
             </div>
           </div>
@@ -1343,9 +1364,7 @@ export default function AddProject() {
         /* ===== PAGE ===== */
         .ap-page {
           font-family: 'Outfit', sans-serif;
-          background: #f0f2f8;
-          min-height: 100vh;
-          padding-bottom: 40px;
+          background: transparent;
         }
         .ap-page *, .ap-page *::before, .ap-page *::after {
           font-family: 'Outfit', sans-serif;
@@ -1363,7 +1382,7 @@ export default function AddProject() {
           box-shadow: 0 1px 4px rgba(0,0,0,0.04);
           position: sticky;
           top: 0;
-          z-index: 50;
+          z-index: 20;
         }
         .ap-header-right {
           text-align: left;
@@ -1395,7 +1414,10 @@ export default function AddProject() {
         .ap-main {
           max-width: 100%;
           margin: 0;
-          padding: 12px 6px;
+          padding: 16px 24px 24px;
+          display: flex;
+          flex-direction: column;
+          gap: 20px;
         }
 
         /* ===== CARDS ===== */
@@ -1469,6 +1491,96 @@ export default function AddProject() {
         }
 
         /* ===== FORM GRID ===== */
+        .ap-top-split-75-25 {
+          display: grid;
+          grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+          gap: 20px;
+          align-items: stretch;
+        }
+        .ap-top-split-75-25 > .ap-card,
+        .ap-right-col {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+        }
+        .ap-right-col {
+          gap: 12px;
+        }
+        .ap-right-col > .ap-card {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+        }
+        .ap-status-bar {
+          border-width: 1px;
+          border-style: solid;
+          border-radius: 12px;
+          padding: 10px 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+        }
+        .ap-status-bar-top {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13px;
+        }
+        .ap-status-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 9999px;
+          background: currentColor;
+          flex-shrink: 0;
+        }
+        .ap-status-label {
+          font-weight: 600;
+          opacity: 0.8;
+        }
+        .ap-status-value {
+          font-weight: 700;
+        }
+        .ap-status-track {
+          width: 100%;
+          height: 5px;
+          border-radius: 9999px;
+          background: rgba(148, 163, 184, 0.22);
+          overflow: hidden;
+        }
+        .ap-status-fill {
+          height: 100%;
+          border-radius: 9999px;
+          background: currentColor;
+          transition: width 0.25s ease;
+        }
+        .ap-top-split-75-25 > .ap-card > .ap-card-body {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+        }
+        @media (max-width: 1024px) {
+          .ap-top-split-75-25 {
+            grid-template-columns: 1fr;
+          }
+        }
+        .ap-info-fields-card .ap-field {
+          display: grid;
+          grid-template-columns: 150px minmax(0, 1fr);
+          align-items: center;
+          gap: 12px;
+        }
+        .ap-info-fields-card .ap-field > .ap-label {
+          margin: 0;
+          line-height: 1.3;
+        }
+        @media (max-width: 640px) {
+          .ap-info-fields-card .ap-field {
+            grid-template-columns: 1fr;
+            gap: 6px;
+          }
+        }
         .ap-info-split {
           display: grid;
           grid-template-columns: 1fr 1fr;
@@ -1476,6 +1588,7 @@ export default function AddProject() {
           align-items: stretch;
         }
         .ap-instruction-box {
+          flex: 1;
           display: flex;
           flex-direction: column;
           gap: 7px;
@@ -1494,7 +1607,7 @@ export default function AddProject() {
           flex: 1;
           display: flex;
           flex-direction: column;
-          justify-content: space-between;
+          gap: 14px;
           gap: 14px;
         }
         .ap-full-width { grid-column: 1 / -1; }

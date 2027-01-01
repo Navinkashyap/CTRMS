@@ -116,7 +116,7 @@ const Header = ({ onToggleSidebar, onToggleMobileMenu }) => {
 
   return (
     <>
-      <header className="h-[64px] bg-white/70 backdrop-blur-xl border-b border-white flex items-center px-3 sm:px-4 md:px-8 gap-2 sm:gap-4 sticky top-0 z-50 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)]">
+      <header className="h-[64px] bg-white/70 backdrop-blur-xl border-b border-white flex items-center px-3 sm:px-4 md:px-8 gap-2 sm:gap-4 sticky top-0 z-[60] shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)]">
         {/* Hamburger */}
         <button
           onClick={() => {

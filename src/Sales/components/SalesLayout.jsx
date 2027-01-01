@@ -12,6 +12,10 @@ const SalesLayout = () => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
+  const isFullBleedProjectForm =
+    location.pathname.startsWith("/sales/projects/create") ||
+    location.pathname.startsWith("/sales/projects/view");
+
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50">
       {mobileMenuOpen && (
@@ -38,7 +42,7 @@ const SalesLayout = () => {
           onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
         />
 
-        <main className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-6">
+        <main className={`flex-1 overflow-y-auto ${isFullBleedProjectForm ? "p-0" : "p-3 sm:p-5 lg:p-6"}`}>
           <Outlet />
         </main>
       </div>
